@@ -78,3 +78,4 @@ QUrl PX4TuningComponent::summaryQmlSource(void) const
 {
     return QUrl();
 }
+#include "moc_PX4TuningComponent.cpp"

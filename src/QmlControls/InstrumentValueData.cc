@@ -354,3 +354,4 @@ QStringList InstrumentValueData::factValueNames(void) const
 
     return valueNames;
 }
+#include "moc_InstrumentValueData.cpp"

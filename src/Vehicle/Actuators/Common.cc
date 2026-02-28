@@ -177,3 +177,4 @@ ActuatorGeometry::Type ActuatorGeometry::typeFromStr(const QString &type)
     }
     return ActuatorGeometry::Type::Other;
 }
+#include "moc_Common.cpp"

@@ -23,3 +23,4 @@ QUrl APMTuningComponent::setupSource() const
         return QUrl::fromUserInput(QString());
     }
 }
+#include "moc_APMTuningComponent.cpp"

@@ -15,3 +15,4 @@ Viewer3DManager::~Viewer3DManager()
     delete _osmParser;
     delete _qmlBackend;
 }
+#include "moc_Viewer3DManager.cpp"

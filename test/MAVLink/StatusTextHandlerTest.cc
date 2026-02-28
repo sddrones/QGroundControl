@@ -39,3 +39,4 @@ void StatusTextHandlerTest::_testHandleTextMessage()
     QCOMPARE(statusTextHandler->getWarningCount(), 0);
     QCOMPARE(statusTextHandler->messageCount(), 0);
 }
+#include "moc_StatusTextHandlerTest.cpp"

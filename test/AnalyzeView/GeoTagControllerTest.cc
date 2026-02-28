@@ -96,3 +96,4 @@ void GeoTagControllerTest::_geoTagWorkerTest()
 
     QVERIFY(worker->process());
 }
+#include "moc_GeoTagControllerTest.cpp"

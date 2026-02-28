@@ -652,3 +652,4 @@ void QGCMapPolygon::selectVertex(int index)
 
     emit selectedVertexChanged(_selectedVertexIndex);
 }
+#include "moc_QGCMapPolygon.cpp"

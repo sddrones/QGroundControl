@@ -21,3 +21,4 @@ DECLARE_SETTINGSFACT(FlyViewSettings, requestControlAllowTakeover)
 DECLARE_SETTINGSFACT(FlyViewSettings, requestControlTimeout)
 DECLARE_SETTINGSFACT(FlyViewSettings, showJoystickIndicatorInToolbar)
 DECLARE_SETTINGSFACT(FlyViewSettings, enableAutomaticMissionPopups)
+#include "moc_FlyViewSettings.cpp"

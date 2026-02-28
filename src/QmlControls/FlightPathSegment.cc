@@ -173,3 +173,4 @@ void FlightPathSegment::_updateTerrainCollision(void)
         emit terrainCollisionChanged(_terrainCollision);
     }
 }
+#include "moc_FlightPathSegment.cpp"

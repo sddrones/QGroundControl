@@ -126,3 +126,4 @@ QStringList UVCReceiver::getDeviceNameList()
 
     return deviceNameList;
 }
+#include "moc_UVCReceiver.cpp"

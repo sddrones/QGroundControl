@@ -45,3 +45,4 @@ FactGroupWithId *FactGroupListModel::_findOrAddFactGroupById(Vehicle *vehicle, u
 
     return newGroup;
 }
+#include "moc_FactGroupListModel.cpp"

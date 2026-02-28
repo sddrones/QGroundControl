@@ -270,3 +270,4 @@ uint8_t MAVLinkInspectorController::_selectedComponentID() const
     const QGCMAVLinkMessage *const msg = _activeSystem ? _activeSystem->selectedMsg() : nullptr;
     return (msg ? msg->compId() : 0);
 }
+#include "moc_MAVLinkInspectorController.cpp"

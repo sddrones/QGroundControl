@@ -177,3 +177,4 @@ QString PX4AutoPilotPlugin::prerequisiteSetup(VehicleComponent* component) const
 
     return QString();
 }
+#include "moc_PX4AutoPilotPlugin.cpp"

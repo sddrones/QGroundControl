@@ -16,3 +16,4 @@ void StructureScanPlanCreator::createPlan(const QGeoCoordinate& mapCenterCoord)
     _missionController->insertLandItem(mapCenterCoord, -1);
     _missionController->setCurrentPlanViewSeqNum(takeoffItem->sequenceNumber(), true);
 }
+#include "moc_StructureScanPlanCreator.cpp"

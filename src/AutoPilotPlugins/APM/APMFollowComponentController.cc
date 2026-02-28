@@ -21,3 +21,4 @@ bool APMFollowComponentController::roverFirmware() const
 {
     return !!qobject_cast<ArduRoverFirmwarePlugin*>(_vehicle->firmwarePlugin());
 }
+#include "moc_APMFollowComponentController.cpp"

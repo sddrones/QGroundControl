@@ -46,3 +46,4 @@ QUrl SafetyComponent::summaryQmlSource(void) const
 {
     return QUrl::fromUserInput("qrc:/qml/QGroundControl/AutoPilotPlugins/PX4/SafetyComponentSummary.qml");
 }
+#include "moc_SafetyComponent.cpp"

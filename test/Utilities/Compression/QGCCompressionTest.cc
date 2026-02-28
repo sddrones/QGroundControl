@@ -1578,3 +1578,4 @@ void QGCCompressionTest::_benchmarkListArchive()
         QGCCompression::listArchiveDetailed(zipResource);
     }
 }
+#include "moc_QGCCompressionTest.cpp"

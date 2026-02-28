@@ -5,3 +5,4 @@ APMHeliComponent::APMHeliComponent(Vehicle *vehicle, AutoPilotPlugin *autopilot,
 {
 
 }
+#include "moc_APMHeliComponent.cpp"

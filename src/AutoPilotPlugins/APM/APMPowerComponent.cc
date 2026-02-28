@@ -5,3 +5,4 @@ APMPowerComponent::APMPowerComponent(Vehicle *vehicle, AutoPilotPlugin *autopilo
 {
 
 }
+#include "moc_APMPowerComponent.cpp"

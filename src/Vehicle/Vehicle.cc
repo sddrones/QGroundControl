@@ -4314,3 +4314,4 @@ const QVariantList &Vehicle::staticCameraList() const
 }
 
 /*---------------------------------------------------------------------------*/
+#include "moc_Vehicle.cpp"

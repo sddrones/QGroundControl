@@ -131,3 +131,4 @@ void EscStatusFactGroup::_handleEscStatus(Vehicle *vehicle, const mavlink_messag
 
     _setTelemetryAvailable(true);
 }
+#include "moc_EscStatusFactGroupListModel.cpp"

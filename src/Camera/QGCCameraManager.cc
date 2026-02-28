@@ -803,3 +803,4 @@ int QGCCameraManager::currentZoomLevel() const
 {
     return _zoomValueCurrent;
 }
+#include "moc_QGCCameraManager.cpp"

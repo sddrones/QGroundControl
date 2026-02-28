@@ -56,3 +56,4 @@ QUrl PowerComponent::summaryQmlSource(void) const
 {
     return QUrl::fromUserInput("qrc:/qml/QGroundControl/AutoPilotPlugins/PX4/PowerComponentSummary.qml");
 }
+#include "moc_PowerComponent.cpp"

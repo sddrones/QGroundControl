@@ -18,3 +18,4 @@ void PlanElementController::start(bool flyView)
 {
     _flyView = flyView;
 }
+#include "moc_PlanElementController.cpp"

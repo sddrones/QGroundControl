@@ -69,3 +69,4 @@ void VehicleRPMFactGroup::_handleRPMSensor(const mavlink_message_t &message)
 
     _setTelemetryAvailable(true);
 }
+#include "moc_VehicleRPMFactGroup.cpp"

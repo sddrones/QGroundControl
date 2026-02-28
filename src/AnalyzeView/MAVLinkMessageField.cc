@@ -154,3 +154,4 @@ void QGCMAVLinkMessageField::updateSeries()
     QLineSeries *const lineSeries = static_cast<QLineSeries*>(_pSeries);
     lineSeries->replace(s);
 }
+#include "moc_MAVLinkMessageField.cpp"

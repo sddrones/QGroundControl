@@ -224,3 +224,4 @@ void MotorAssignment::sendMavlinkRequest(int function, float value)
             0);
     _commandInProgress = true;
 }
+#include "moc_MotorAssignment.cpp"

@@ -35,6 +35,10 @@ endif()
 set(CMAKE_REQUIRED_QUIET ON)
 set(CMAKE_POLICY_VERSION_MINIMUM ${CMAKE_MINIMUM_REQUIRED_VERSION})
 
+# Disable Ninja recompaction after generation to avoid "Permission denied" in
+# Qt Creator / Windows when build dir is locked (CMake 3.30+).
+set(CMAKE_NINJA_RECOMPACT_AFTER_GENERATION OFF CACHE BOOL "Disable ninja recompact after generate" FORCE)
+
 # ============================================================================
 # Custom Build Configuration
 # ============================================================================
@@ -83,6 +87,59 @@ if(QGC_USE_CACHE)
 endif()
 
 # ----------------------------------------------------------------------------
+# Qt Prefix Path Configuration (must be set before project() call)
+# ----------------------------------------------------------------------------
+# Ensure CMAKE_PREFIX_PATH is set before project() call so Qt toolchain can be found
+# This allows Qt Creator and CMake presets to override, but provides a fallback
+
+# Fix incorrect CMAKE_TOOLCHAIN_FILE if set to relative path
+if(DEFINED CMAKE_TOOLCHAIN_FILE AND CMAKE_TOOLCHAIN_FILE MATCHES "^/lib/cmake")
+    # Qt Creator sometimes sets this incorrectly - clear it and use CMAKE_PREFIX_PATH instead
+    unset(CMAKE_TOOLCHAIN_FILE CACHE)
+    message(STATUS "Cleared incorrect CMAKE_TOOLCHAIN_FILE, will use CMAKE_PREFIX_PATH instead")
+endif()
+
+# Ensure CMAKE_PREFIX_PATH is set (handle empty string case from Qt Creator)
+if(NOT DEFINED CMAKE_PREFIX_PATH OR CMAKE_PREFIX_PATH STREQUAL "")
+    # Try to find Qt from common installation paths
+    if(WIN32)
+        # Common Windows Qt installation paths
+        set(_qt_candidate_paths
+            "C:/Qt/6.10.1/mingw_64"
+            "D:/Qt/6.10.1/mingw_64"
+            "$ENV{QTDIR}"
+        )
+        foreach(_path IN LISTS _qt_candidate_paths)
+            if(EXISTS "${_path}/lib/cmake/Qt6/qt.toolchain.cmake")
+                set(CMAKE_PREFIX_PATH "${_path}" CACHE PATH "Qt installation prefix" FORCE)
+                message(STATUS "Auto-detected Qt prefix: ${_path}")
+                break()
+            endif()
+        endforeach()
+    endif()
+else()
+    # CMAKE_PREFIX_PATH is set, but verify it's correct
+    if(NOT EXISTS "${CMAKE_PREFIX_PATH}/lib/cmake/Qt6/qt.toolchain.cmake")
+        message(WARNING "CMAKE_PREFIX_PATH is set to '${CMAKE_PREFIX_PATH}' but Qt toolchain not found. Attempting auto-detection...")
+        # Try auto-detection as fallback
+        if(WIN32)
+            set(_qt_candidate_paths
+                "C:/Qt/6.10.1/mingw_64"
+                "D:/Qt/6.10.1/mingw_64"
+                "$ENV{QTDIR}"
+            )
+            foreach(_path IN LISTS _qt_candidate_paths)
+                if(EXISTS "${_path}/lib/cmake/Qt6/qt.toolchain.cmake")
+                    set(CMAKE_PREFIX_PATH "${_path}" CACHE PATH "Qt installation prefix" FORCE)
+                    message(STATUS "Auto-detected Qt prefix: ${_path}")
+                    break()
+                endif()
+            endforeach()
+        endif()
+    endif()
+endif()
+
+# ----------------------------------------------------------------------------
 # Project Declaration
 # ----------------------------------------------------------------------------
 project(${QGC_APP_NAME}
@@ -113,6 +170,11 @@ endif()
 # Toolchain Configuration (Compiler, Linker, Build Settings)
 # ----------------------------------------------------------------------------
 include(Toolchain)
+
+# MinGW windres has a short command-line limit; use response file for RC compilation
+if(MINGW)
+    set(CMAKE_RC_USE_RESPONSE_FILE ON CACHE BOOL "Use response file for RC to avoid windres command line too long")
+endif()
 
 # ----------------------------------------------------------------------------
 # Output Directories
@@ -250,6 +312,11 @@ qt_add_executable(${CMAKE_PROJECT_NAME}
     ${QGC_RESOURCES}
 )
 
+# MinGW COFF object section limit (~32k); single mocs_compilation.cpp can exceed it.
+if(WIN32)
+    set_target_properties(${CMAKE_PROJECT_NAME} PROPERTIES AUTOMOC_MERGED OFF)
+endif()
+
 # ----------------------------------------------------------------------------
 # Platform-Specific Configuration
 # ----------------------------------------------------------------------------
@@ -333,6 +400,11 @@ if(LINUX)
             Qt6::QXcbIntegrationPlugin          # X11 support
             Qt6::QEglFSIntegrationPlugin        # Embedded GL support
     )
+endif()
+
+# MinGW: link math/gcc so fmin/fmax/trunc/round/cbrt/asinh etc. from GeographicLib/SDL3 resolve (libm may be empty on MinGW)
+if(MINGW)
+    target_link_libraries(${CMAKE_PROJECT_NAME} PRIVATE m gcc)
 endif()
 
 # ============================================================================

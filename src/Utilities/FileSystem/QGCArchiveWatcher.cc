@@ -337,3 +337,4 @@ void QGCArchiveWatcher::_setProgress(qreal progress)
         emit progressChanged(_progress);
     }
 }
+#include "moc_QGCArchiveWatcher.cpp"

@@ -564,3 +564,4 @@ void QGCMapEngineManager::_handleExtractionFinished(bool success)
         _extractionOutputDir.clear();
     }
 }
+#include "moc_QGCMapEngineManager.cpp"

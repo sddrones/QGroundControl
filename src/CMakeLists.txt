@@ -221,7 +221,11 @@ set_target_properties(${CMAKE_PROJECT_NAME}
 # ----------------------------------------------------------------------------
 # Precompiled Headers
 # ----------------------------------------------------------------------------
-target_precompile_headers(${CMAKE_PROJECT_NAME} PRIVATE pch.h)
+# MinGW COFF has a ~32k section limit per .obj; mocs_compilation.cpp exceeds it when using PCH.
+# Disable PCH on Windows so mocs_compilation.obj stays under the limit (build is slower).
+if(NOT WIN32)
+    target_precompile_headers(${CMAKE_PROJECT_NAME} PRIVATE pch.h)
+endif()
 
 # ============================================================================
 # Custom Build Configuration
@@ -250,3 +254,4 @@ if(QGC_CUSTOM_BUILD)
 
     message(STATUS "QGC: Custom build configuration applied")
 endif()
+

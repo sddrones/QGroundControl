@@ -308,3 +308,4 @@ void VehicleLinkManagerTest::_startMockLink(int mockIndex, bool highLatency, boo
     mockLink = LinkManager::instance()->sharedLinkInterfacePointerForLink(mockConfig->link());
     QVERIFY(mockLink);
 }
+#include "moc_VehicleLinkManagerTest.cpp"

@@ -113,3 +113,4 @@ void ActuatorOutput::forEachOutputFunction(std::function<void(ActuatorOutputSubg
         }
     }
 }
+#include "moc_ActuatorOutputs.cpp"

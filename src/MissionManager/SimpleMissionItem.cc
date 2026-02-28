@@ -1139,3 +1139,4 @@ void SimpleMissionItem::_possibleRadiusChanged(void)
         emit loiterRadiusChanged(loiterRadius());
     }
 }
+#include "moc_SimpleMissionItem.cpp"

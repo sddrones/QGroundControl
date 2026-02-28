@@ -424,3 +424,4 @@ bool FirmwareImage::_binLoad(const QString& imageFilename)
 
     return true;
 }
+#include "moc_FirmwareImage.cpp"

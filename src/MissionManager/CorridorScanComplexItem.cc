@@ -401,3 +401,4 @@ void CorridorScanComplexItem::_updateWizardMode(void)
         setWizardMode(false);
     }
 }
+#include "moc_CorridorScanComplexItem.cpp"

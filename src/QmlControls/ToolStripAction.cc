@@ -117,3 +117,4 @@ void ToolStripAction::setDropPanelComponent(QQmlComponent* dropPanelComponent)
     _dropPanelComponent = dropPanelComponent;
     emit dropPanelComponentChanged();
 }
+#include "moc_ToolStripAction.cpp"

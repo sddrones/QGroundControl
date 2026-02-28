@@ -1172,3 +1172,4 @@ SimpleMissionItem* CameraSectionTest::createInvalidStopTimeItem(PlanMasterContro
     invalidSimpleItem->missionItem().setParam1(1);    // Should be 0
     return invalidSimpleItem;
 }
+#include "moc_CameraSectionTest.cpp"

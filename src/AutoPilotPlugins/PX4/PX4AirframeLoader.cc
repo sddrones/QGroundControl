@@ -177,3 +177,4 @@ void PX4AirframeLoader::loadAirframeMetaData(void)
 
     _airframeMetaDataLoaded = true;
 }
+#include "moc_PX4AirframeLoader.cpp"

@@ -751,3 +751,4 @@ Error:
     _errorString.prepend(tr("Get Board Id: "));
     return false;
 }
+#include "moc_Bootloader.cpp"

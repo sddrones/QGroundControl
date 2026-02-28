@@ -131,3 +131,4 @@ uint32_t ArduPlaneFirmwarePlugin::_convertToCustomFlightModeEnum(uint32_t val) c
         return UINT32_MAX;
     }
 }
+#include "moc_ArduPlaneFirmwarePlugin.cpp"

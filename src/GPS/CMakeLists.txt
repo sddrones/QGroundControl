@@ -35,12 +35,24 @@ target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE ${CMAKE_CURRENT_SOURCE_
 # PX4 GPS Drivers Integration
 # ============================================================================
 
-CPMAddPackage(
-    NAME px4-gpsdrivers
-    GITHUB_REPOSITORY PX4/PX4-GPSDrivers
-    GIT_TAG caf5158061bd10e79c9f042abb62c86bc6f3e7a7
-    SOURCE_SUBDIR src
-)
+# Try to use local px4-gpsdrivers first, fallback to GitHub download
+set(px4_gpsdrivers_local_path "${CMAKE_SOURCE_DIR}/external/PX4-GPSDrivers")
+if(EXISTS "${px4_gpsdrivers_local_path}/src")
+    message(STATUS "Using local px4-gpsdrivers from ${px4_gpsdrivers_local_path}")
+    CPMAddPackage(
+        NAME px4-gpsdrivers
+        SOURCE_DIR ${px4_gpsdrivers_local_path}
+        SOURCE_SUBDIR src
+    )
+else()
+    message(STATUS "Downloading px4-gpsdrivers from GitHub...")
+    CPMAddPackage(
+        NAME px4-gpsdrivers
+        GITHUB_REPOSITORY PX4/PX4-GPSDrivers
+        GIT_TAG caf5158061bd10e79c9f042abb62c86bc6f3e7a7
+        SOURCE_SUBDIR src
+    )
+endif()
 
 # NOTE: Using file(GLOB) for external dependency sources
 # CONFIGURE_DEPENDS ensures CMake re-runs if files are added/removed

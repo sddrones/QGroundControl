@@ -80,3 +80,4 @@ bool CameraSpec::load(const QJsonObject& json, QString& errorString)
 
     return true;
 }
+#include "moc_CameraSpec.cpp"

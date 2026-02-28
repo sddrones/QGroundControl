@@ -15,3 +15,4 @@ void CompInfo::setUriMetaData(const QString &uri, uint32_t crc)
     _uris.crcMetaData = crc;
     _uris.crcMetaDataValid = true;
 }
+#include "moc_CompInfo.cpp"

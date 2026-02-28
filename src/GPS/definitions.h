@@ -23,13 +23,14 @@ Q_DECLARE_LOGGING_CATEGORY(GPSDriversLog)
 #define M_PI_2_F 0.63661977f
 
 #ifdef _WIN32
-#if (_MSC_VER < 1900)
+/* Only old MSVC lacks struct timespec; MinGW has it in sys/types.h (via pthread). */
+#if defined(_MSC_VER) && (_MSC_VER < 1900)
 struct timespec
 {
     time_t tv_sec;
     long tv_nsec;
 };
-#else
+#elif !defined(__MINGW32__) && !defined(__MINGW64__)
 #include <time.h>
 #endif
 #endif

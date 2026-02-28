@@ -155,3 +155,4 @@ void APMFlightModesComponentController::_setupSimpleModeEnabled()
     emit simpleModeEnabledChanged();
     emit superSimpleModeEnabledChanged();
 }
+#include "moc_APMFlightModesComponentController.cpp"

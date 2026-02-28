@@ -359,3 +359,4 @@ void FTPManagerTest::_testUpload(void)
 
     _disconnectMockLink();
 }
+#include "moc_FTPManagerTest.cpp"

@@ -12,3 +12,4 @@ void QGCCameraManagerTest::_testCameraList()
 
     qDeleteAll(cameraList);
 }
+#include "moc_QGCCameraManagerTest.cpp"

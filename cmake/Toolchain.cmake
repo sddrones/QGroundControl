@@ -4,6 +4,15 @@
 # ----------------------------------------------------------------------------
 
 # ----------------------------------------------------------------------------
+# Windows: RC (windres) command line length
+# ----------------------------------------------------------------------------
+# QGroundControl has many include dirs and defines; passing them to windres
+# can exceed Windows command-line limit. Use a response file for RC.
+if(WIN32)
+    set(CMAKE_RC_USE_RESPONSE_FILE 1)
+endif()
+
+# ----------------------------------------------------------------------------
 # C++ Standard Requirements
 # ----------------------------------------------------------------------------
 set(CMAKE_CXX_STANDARD 20)
@@ -16,6 +25,11 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_AUTOMOC ON)
 set(CMAKE_AUTOUIC ON)
 set(CMAKE_AUTORCC ON)
+# MinGW COFF has a section limit (~32k); one mocs_compilation.cpp can exceed it.
+# Prefer per-file moc compilation when supported (CMake 3.30+ / Qt integration).
+if(WIN32)
+    set(CMAKE_AUTOMOC_MERGED OFF)
+endif()
 
 # ----------------------------------------------------------------------------
 # Build Configuration
@@ -36,8 +50,21 @@ set(CMAKE_INCLUDE_CURRENT_DIR ON)
 
 qgc_enable_pie()
 
-if(NOT LINUX)
+# On Windows, IPO/LTO can cause SEH when the Release exe loads GStreamer plugins (DLL ABI boundary).
+# Debug builds work because they do not use LTO. Disable IPO on Windows so Release runs reliably.
+if(NOT LINUX AND NOT WIN32)
     qgc_enable_ipo()
+endif()
+if(WIN32)
+    message(STATUS "QGC: IPO/LTO disabled on Windows (avoids GStreamer plugin load crash in Release)")
+endif()
+
+# ----------------------------------------------------------------------------
+# Suppress known dependency warnings (GCC/Clang)
+# ----------------------------------------------------------------------------
+if(CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")
+    # mavlink protocol.h triggers -Wstringop-overread false positive (reading 50 from 22)
+    add_compile_options(-Wno-stringop-overread)
 endif()
 
 # ----------------------------------------------------------------------------
@@ -61,6 +88,9 @@ elseif(MSVC)
     add_link_options("$<$<CONFIG:Release>:/LTCG:INCREMENTAL>")
     set(CMAKE_MSVC_DEBUG_INFORMATION_FORMAT "$<$<CONFIG:Debug>:Embedded>")
     set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>DLL")
+    
+    # Qt 6.10.1 requires C++17 and /Zc:__cplusplus for MSVC to correctly set __cplusplus macro
+    add_compile_options(/Zc:__cplusplus)
 endif()
 
 # ----------------------------------------------------------------------------

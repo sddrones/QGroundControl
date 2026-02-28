@@ -605,3 +605,4 @@ void GeoFenceController::loadFlightPlanData()
     emit polygonBoundarySent(geoCoordinates);
 }
 #endif
+#include "moc_GeoFenceController.cpp"

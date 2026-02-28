@@ -23,3 +23,4 @@ void VehicleClockFactGroup::_updateAllValues()
 
     FactGroup::_updateAllValues();
 }
+#include "moc_VehicleClockFactGroup.cpp"

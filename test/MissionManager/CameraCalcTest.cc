@@ -130,3 +130,4 @@ void CameraCalcTest::_testAltDensityRecalc(void)
     _cameraCalc->imageDensity()->setRawValue(_cameraCalc->imageDensity()->rawValue().toDouble() + 1);
     QVERIFY(distanceToSurface != _cameraCalc->distanceToSurface()->rawValue().toDouble());
 }
+#include "moc_CameraCalcTest.cpp"

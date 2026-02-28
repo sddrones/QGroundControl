@@ -129,3 +129,4 @@ void MavlinkActionManager::_loadActionsFile()
         (void) _actions->append(action);
     }
 }
+#include "moc_MavlinkActionManager.cpp"

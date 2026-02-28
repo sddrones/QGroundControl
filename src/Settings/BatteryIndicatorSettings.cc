@@ -82,3 +82,4 @@ void BatteryIndicatorSettings::setThreshold2(int value) {
         threshold2()->setRawValue(threshold1()->rawValue().toInt() - 1);
     }
 }
+#include "moc_BatteryIndicatorSettings.cpp"

@@ -136,3 +136,4 @@ void JoystickConfigController::_readStoredCalibrationValues()
 
     _signalAllAttitudeValueChanges();
 }
+#include "moc_JoystickConfigController.cpp"

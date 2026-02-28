@@ -334,3 +334,4 @@ void QGCFileWatcher::_processPendingChanges()
     }
     _pendingDirectoryChanges.clear();
 }
+#include "moc_QGCFileWatcher.cpp"

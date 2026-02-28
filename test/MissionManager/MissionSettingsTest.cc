@@ -53,3 +53,4 @@ void MissionSettingsTest::_testSpeedSectionDirty(void)
     _settingsItem->setDirty(false);
     QVERIFY(!speedSection->dirty());
 }
+#include "moc_MissionSettingsTest.cpp"

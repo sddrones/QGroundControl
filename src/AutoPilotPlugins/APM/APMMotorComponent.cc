@@ -16,3 +16,4 @@ QUrl APMMotorComponent::setupSource() const
         return QUrl::fromUserInput(QStringLiteral("qrc:/qml/QGroundControl/AutoPilotPlugins/APM/APMMotorComponent.qml"));
     }
 }
+#include "moc_APMMotorComponent.cpp"

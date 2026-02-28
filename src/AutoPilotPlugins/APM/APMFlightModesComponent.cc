@@ -5,3 +5,4 @@ APMFlightModesComponent::APMFlightModesComponent(Vehicle *vehicle, AutoPilotPlug
 {
 
 }
+#include "moc_APMFlightModesComponent.cpp"

@@ -875,3 +875,4 @@ void Fact::_checkForRebootMessaging()
         }
     }
 }
+#include "moc_Fact.cpp"

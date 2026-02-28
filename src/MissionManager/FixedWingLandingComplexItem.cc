@@ -167,3 +167,4 @@ void FixedWingLandingComplexItem::_updateFlightPathSegmentsDontCallDirectly(void
 
     _masterController->missionController()->recalcTerrainProfile();
 }
+#include "moc_FixedWingLandingComplexItem.cpp"

@@ -466,3 +466,4 @@ FirmwarePluginInstanceData::CommandSupportedResult FirmwarePluginInstanceData::g
 
     return MAV_CMD_supported.value(cmd, CommandSupportedResult::UNKNOWN);
 }
+#include "moc_FirmwarePlugin.cpp"

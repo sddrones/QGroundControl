@@ -107,3 +107,4 @@ uint32_t ArduRoverFirmwarePlugin::_convertToCustomFlightModeEnum(uint32_t val) c
         return UINT32_MAX;
     }
 }
+#include "moc_ArduRoverFirmwarePlugin.cpp"

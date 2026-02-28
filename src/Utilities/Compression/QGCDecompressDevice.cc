@@ -92,3 +92,4 @@ void QGCDecompressDevice::resetState()
     QGCArchiveDeviceBase::resetState();
     _headerRead = false;
 }
+#include "moc_QGCDecompressDevice.cpp"

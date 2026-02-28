@@ -213,3 +213,4 @@ void OsmParser::trianglateRectangle(std::vector<QVector3D>& triangulatedMesh, st
         }
     }
 }
+#include "moc_OsmParser.cpp"

@@ -79,3 +79,4 @@ void ObjectListModelBase::_signalCountChangedIfNotNested()
         emit countChanged(count());
     }
 }
+#include "moc_ObjectListModelBase.cpp"

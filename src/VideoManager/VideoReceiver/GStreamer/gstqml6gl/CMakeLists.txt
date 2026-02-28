@@ -151,8 +151,11 @@ if(EXISTS "${QGC_GST_QT6_PLUGIN_PATH}/resources.qrc")
         BATCHABLE
     )
 
-    # Handle additional GLES-specific RGBA shader if present
-    if(EXISTS "${QGC_GST_QT6_PLUGIN_PATH}/RGBA_gles.frag")
+    # Handle additional GLES-specific RGBA shader if present.
+    # Disabled on Windows: qt_add_shaders does not write standalone .qsb files to disk
+    # (they are embedded in resources), so qsb-wrapper.py cannot find RGBA.frag.qsb.
+    # Re-enable when building for Android/GLES or when Qt exposes .qsb output path.
+    if(FALSE AND EXISTS "${QGC_GST_QT6_PLUGIN_PATH}/RGBA_gles.frag")
         find_program(QSB_PROGRAM
             NAMES qsb
             HINTS ${QT_HOST_PATH} ${QT_ROOT_DIR} ${QTDIR}
@@ -167,25 +170,43 @@ if(EXISTS "${QGC_GST_QT6_PLUGIN_PATH}/resources.qrc")
             REQUIRED
         )
 
+        # qt_add_shaders generates .qsb files in a .qsb subdirectory of the target's binary directory
+        # The exact path is: ${CMAKE_CURRENT_BINARY_DIR}/.qsb/<output_name>
+        # We need to ensure the base RGBA.frag.qsb file exists before qsb-wrapper can use it
         set(RGBA_BASE_QSB "${CMAKE_CURRENT_BINARY_DIR}/.qsb/RGBA.frag.qsb")
         set(RGBA_GLES_SRC "${QGC_GST_QT6_PLUGIN_PATH}/RGBA_gles.frag")
         set(RGBA_EXTERNAL "${CMAKE_CURRENT_BINARY_DIR}/.qsb/RGBA.frag.qsb.external")
 
+        # Mark the output file as GENERATED so CMake knows it's created during build time
+        set_source_files_properties("${RGBA_EXTERNAL}" PROPERTIES
+            GENERATED TRUE
+            QT_RESOURCE_ALIAS RGBA.frag.qsb.external
+        )
+
+        # Use add_custom_command with proper dependencies
+        # The key is to depend on the shader target, which ensures base shaders are built first
         add_custom_command(
             OUTPUT ${RGBA_EXTERNAL}
+            COMMAND ${CMAKE_COMMAND} -E make_directory "${CMAKE_CURRENT_BINARY_DIR}/.qsb"
             COMMAND ${QSB_WRAPPER}
                 ${QSB_PROGRAM}
                 ${RGBA_EXTERNAL}
                 ${RGBA_GLES_SRC}
                 ${RGBA_BASE_QSB}
             DEPENDS
-                ${RGBA_BASE_QSB}
+                gstqml6gl_shaders  # This ensures all base shaders are generated first
                 ${RGBA_GLES_SRC}
             COMMENT "Generating external GLES shader: ${RGBA_EXTERNAL}"
             VERBATIM
         )
 
-        set_source_files_properties("${RGBA_EXTERNAL}" PROPERTIES QT_RESOURCE_ALIAS RGBA.frag.qsb.external)
+        # Add the generated file as a source to ensure it's built
+        add_custom_target(gstqml6gl_gles_shader ALL
+            DEPENDS ${RGBA_EXTERNAL}
+        )
+
+        # Add the generated file to resources
+        # The GENERATED property tells qt_add_resources that this file will exist at build time
         qt_add_resources(gstqml6gl "gstqml6gl_shaders1"
             PREFIX "/org/freedesktop/gstreamer/qml6"
             FILES "${RGBA_EXTERNAL}"

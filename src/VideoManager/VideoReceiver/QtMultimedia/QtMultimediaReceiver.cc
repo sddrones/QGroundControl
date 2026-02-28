@@ -320,3 +320,4 @@ void QtMultimediaReceiver::takeScreenshot(const QString &imageFile)
 
     emit onTakeScreenshotComplete(STATUS_NOT_IMPLEMENTED);
 }
+#include "moc_QtMultimediaReceiver.cpp"

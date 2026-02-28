@@ -51,3 +51,4 @@ void MavlinkSettings::_mavlink2SigningKeyChanged(void)
 {
     LinkManager::instance()->resetMavlinkSigning();
 }
+#include "moc_MavlinkSettings.cpp"

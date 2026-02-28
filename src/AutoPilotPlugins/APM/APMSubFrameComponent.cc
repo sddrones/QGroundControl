@@ -5,3 +5,4 @@ APMSubFrameComponent::APMSubFrameComponent(Vehicle *vehicle, AutoPilotPlugin *au
 {
 
 }
+#include "moc_APMSubFrameComponent.cpp"

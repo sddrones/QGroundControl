@@ -38,3 +38,4 @@ void TransectStyleComplexItemTestBase::_printItemCommands(QList<MissionItem*> it
         qDebug() << "Index:Cmd" << i << item->command();
     }
 }
+#include "moc_TransectStyleComplexItemTestBase.cpp"

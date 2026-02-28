@@ -15,3 +15,4 @@ DECLARE_SETTINGGROUP(JoystickManager, "JoystickManager")
 
 DECLARE_SETTINGSFACT(JoystickManagerSettings, activeJoystickName)
 DECLARE_SETTINGSFACT(JoystickManagerSettings, joystickEnabledVehiclesIds)
+#include "moc_JoystickManagerSettings.cpp"

@@ -63,3 +63,4 @@ void MockConfiguration::saveSettings(QSettings &settings, const QString &root) c
 
     settings.endGroup();
 }
+#include "moc_MockConfiguration.cpp"

@@ -186,3 +186,4 @@ use_dummy_tex:
     GST_LOG ("%p binding fallback dummy Qt texture %p", this, this->dummy_tex_);
   }
 }
+#include "moc_gstqsg6glnode.cpp"

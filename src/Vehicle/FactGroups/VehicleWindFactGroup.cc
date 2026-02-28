@@ -97,3 +97,4 @@ void VehicleWindFactGroup::_handleWind(const mavlink_message_t &message)
     _setTelemetryAvailable(true);
 }
 #endif
+#include "moc_VehicleWindFactGroup.cpp"

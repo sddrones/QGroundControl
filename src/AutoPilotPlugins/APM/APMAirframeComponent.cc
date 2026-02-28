@@ -32,3 +32,4 @@ bool APMAirframeComponent::setupComplete() const
 {
     return (_requiresFrameSetup ? (_frameClassFact->rawValue().toInt() != 0) : true);
 }
+#include "moc_APMAirframeComponent.cpp"

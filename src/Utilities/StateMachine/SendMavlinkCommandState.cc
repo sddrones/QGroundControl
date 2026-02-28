@@ -93,3 +93,4 @@ void SendMavlinkCommandState::_disconnectAll()
 {
     disconnect(vehicle(), &Vehicle::mavCommandResult, this, &SendMavlinkCommandState::_mavCommandResult);
 }
+#include "moc_SendMavlinkCommandState.cpp"

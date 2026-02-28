@@ -40,3 +40,4 @@ void VehicleLocalPositionFactGroup::handleMessage(Vehicle *vehicle, const mavlin
 
     _setTelemetryAvailable(true);
 }
+#include "moc_VehicleLocalPositionFactGroup.cpp"

@@ -6,3 +6,4 @@ SyslinkComponent::SyslinkComponent(Vehicle *vehicle, AutoPilotPlugin *autopilot,
 {
 
 }
+#include "moc_SyslinkComponent.cpp"

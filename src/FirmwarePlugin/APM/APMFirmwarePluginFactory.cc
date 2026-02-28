@@ -70,3 +70,4 @@ FirmwarePlugin *APMFirmwarePluginFactory::firmwarePluginForAutopilot(MAV_AUTOPIL
 
     return nullptr;
 }
+#include "moc_APMFirmwarePluginFactory.cpp"

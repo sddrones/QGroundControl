@@ -442,3 +442,4 @@ void QGCMapPolyline::selectVertex(int index)
 
     emit selectedVertexChanged(_selectedVertexIndex);
 }
+#include "moc_QGCMapPolyline.cpp"

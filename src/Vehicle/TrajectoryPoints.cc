@@ -60,3 +60,4 @@ void TrajectoryPoints::clear(void)
     _lastAzimuth = qQNaN();
     emit pointsCleared();
 }
+#include "moc_TrajectoryPoints.cpp"

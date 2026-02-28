@@ -455,3 +455,4 @@ void MissionItem::_param3Changed(QVariant value)
         emit specifiedGimbalYawChanged(gimbalYaw);
     }
 }
+#include "moc_MissionItem.cpp"

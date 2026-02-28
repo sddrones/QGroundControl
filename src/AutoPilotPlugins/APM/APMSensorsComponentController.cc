@@ -687,3 +687,4 @@ void APMSensorsComponentController::_restorePreviousCompassCalFitness()
         getParameterFact(ParameterManager::defaultComponentId, _compassCalFitnessParam)->setRawValue(_previousCompassCalFitness);
     }
 }
+#include "moc_APMSensorsComponentController.cpp"

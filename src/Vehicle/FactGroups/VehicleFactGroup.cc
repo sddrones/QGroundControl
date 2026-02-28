@@ -215,3 +215,4 @@ void VehicleFactGroup::_handleRangefinder(const mavlink_message_t &message)
     _setTelemetryAvailable(true);
 }
 #endif
+#include "moc_VehicleFactGroup.cpp"

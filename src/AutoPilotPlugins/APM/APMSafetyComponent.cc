@@ -63,3 +63,4 @@ QUrl APMSafetyComponent::summaryQmlSource() const
         return QUrl::fromUserInput(QStringLiteral("qrc:/qml/QGroundControl/AutoPilotPlugins/APM/APMNotSupported.qml"));
     }
 }
+#include "moc_APMSafetyComponent.cpp"

@@ -314,3 +314,4 @@ void QGCFileWatcherTest::_testWatchEmptyPath()
     QVERIFY(!watcher.watchFile(QString()));
     QVERIFY(!watcher.watchDirectory(QString()));
 }
+#include "moc_QGCFileWatcherTest.cpp"

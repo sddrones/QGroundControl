@@ -586,3 +586,4 @@ void QGCArchiveModelTest::_testModelTesterClearAndReload()
     model.setArchivePath(QStringLiteral(":/unittest/manifest.json.zip"));
     QVERIFY(model.rowCount() > 0);
 }
+#include "moc_QGCArchiveModelTest.cpp"

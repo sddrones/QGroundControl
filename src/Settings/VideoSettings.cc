@@ -263,3 +263,4 @@ void VideoSettings::_setForceVideoDecodeList()
     }
 #endif
 }
+#include "moc_VideoSettings.cpp"

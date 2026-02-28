@@ -8,3 +8,4 @@ void GpsTest::_testGpsRTCM()
 {
 
 }
+#include "moc_GpsTest.cpp"

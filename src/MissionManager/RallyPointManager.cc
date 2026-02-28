@@ -100,3 +100,4 @@ void RallyPointManager::_sendComplete(bool error)
     _rgSendPoints.clear();
     emit sendComplete(error);
 }
+#include "moc_RallyPointManager.cpp"

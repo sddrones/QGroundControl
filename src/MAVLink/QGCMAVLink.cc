@@ -521,3 +521,4 @@ QString QGCMAVLink::compIdToString(uint8_t compId)
 
     return QStringLiteral("%1 (%2)").arg(compIdStr).arg(static_cast<int>(compId));
 }
+#include "moc_QGCMAVLink.cpp"

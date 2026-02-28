@@ -79,3 +79,4 @@ VehicleComponent *AutoPilotPlugin::findKnownVehicleComponent(KnownVehicleCompone
 
     return nullptr;
 }
+#include "moc_AutoPilotPlugin.cpp"

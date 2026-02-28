@@ -484,3 +484,4 @@ int MAVLinkProtocol::getSystemId() const
 {
     return SettingsManager::instance()->mavlinkSettings()->gcsMavlinkSystemID()->rawValue().toInt();
 }
+#include "moc_MAVLinkProtocol.cpp"

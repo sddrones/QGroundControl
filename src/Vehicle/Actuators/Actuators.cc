@@ -791,3 +791,4 @@ void Actuators::abortMotorAssignment()
 {
     _motorAssignment.abort();
 }
+#include "moc_Actuators.cpp"

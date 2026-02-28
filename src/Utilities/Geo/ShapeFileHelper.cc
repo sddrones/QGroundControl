@@ -148,3 +148,4 @@ QStringList ShapeFileHelper::fileDialogKMLOrSHPFilters()
     static const QStringList filters = QStringList(tr("KML/SHP Files (*%1 *%2)").arg(kmlFileExtension, shpFileExtension));
     return filters;
 }
+#include "moc_ShapeFileHelper.cpp"

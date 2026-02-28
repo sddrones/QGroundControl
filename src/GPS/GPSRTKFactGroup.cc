@@ -23,3 +23,4 @@ GPSRTKFactGroup::~GPSRTKFactGroup()
 {
     // qCDebug(GPSRTKFactGroupLog) << Q_FUNC_INFO << this;
 }
+#include "moc_GPSRTKFactGroup.cpp"

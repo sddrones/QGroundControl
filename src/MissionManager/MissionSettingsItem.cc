@@ -284,3 +284,4 @@ void MissionSettingsItem::_updateHomePosition(const QGeoCoordinate& homePosition
         setCoordinate(homePosition);
     }
 }
+#include "moc_MissionSettingsItem.cpp"

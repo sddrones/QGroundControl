@@ -101,3 +101,4 @@ void FWLandingPatternTest::_validateItem(FixedWingLandingComplexItem* newItem)
     QCOMPARE(newItem->glideSlope()->rawValue().toInt(),             _fwItem->glideSlope()->rawValue().toInt());
     QCOMPARE(newItem->valueSetIsDistance()->rawValue().toBool(),    _fwItem->valueSetIsDistance()->rawValue().toBool());
 }
+#include "moc_FWLandingPatternTest.cpp"

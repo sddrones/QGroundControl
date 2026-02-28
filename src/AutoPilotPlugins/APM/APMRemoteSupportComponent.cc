@@ -5,3 +5,4 @@ APMRemoteSupportComponent::APMRemoteSupportComponent(Vehicle *vehicle, AutoPilot
 {
 
 }
+#include "moc_APMRemoteSupportComponent.cpp"

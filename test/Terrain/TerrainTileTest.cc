@@ -200,3 +200,4 @@ void TerrainTileTest::_testInvalidTileElevation()
     QVERIFY(qIsNaN(tile.maxElevation()));
     QVERIFY(qIsNaN(tile.avgElevation()));
 }
+#include "moc_TerrainTileTest.cpp"

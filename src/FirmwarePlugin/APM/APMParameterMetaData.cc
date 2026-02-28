@@ -630,3 +630,4 @@ void APMParameterMetaData::getParameterMetaDataVersionInfo(const QString &metaDa
         qCWarning(APMParameterMetaDataLog) << "Unable to parse version from parameter meta data file name:" << metaDataFile;
     }
 }
+#include "moc_APMParameterMetaData.cpp"

@@ -73,3 +73,4 @@ void Gimbal::setCapabilityFlags(uint32_t flags)
         emit capabilityFlagsChanged();
     }
 }
+#include "moc_Gimbal.cpp"

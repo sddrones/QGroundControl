@@ -220,3 +220,4 @@ QMap<QString, FactGroup*>* ArduSubFirmwarePlugin::factGroups()
 {
     return &_nameToFactGroupMap;
 }
+#include "moc_ArduSubFirmwarePlugin.cpp"

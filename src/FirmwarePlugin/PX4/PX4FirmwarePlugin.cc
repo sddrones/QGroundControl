@@ -824,3 +824,4 @@ QVariant PX4FirmwarePlugin::expandedToolbarIndicatorSource(const Vehicle* vehicl
 
     return QVariant();
 }
+#include "moc_PX4FirmwarePlugin.cpp"

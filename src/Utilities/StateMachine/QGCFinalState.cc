@@ -12,3 +12,4 @@ QGCFinalState::QGCFinalState(QState* parent)
         qCDebug(QGCStateMachineLog) << "Exited Final State" << qobject_cast<QGCStateMachine*>(this->machine())->machineName();
     });
 }
+#include "moc_QGCFinalState.cpp"

@@ -49,3 +49,4 @@ QUrl AirframeComponent::summaryQmlSource(void) const
 {
     return QUrl::fromUserInput("qrc:/qml/QGroundControl/AutoPilotPlugins/PX4/AirframeComponentSummary.qml");
 }
+#include "moc_AirframeComponent.cpp"

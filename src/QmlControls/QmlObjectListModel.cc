@@ -1,6 +1,8 @@
 #include "QmlObjectListModel.h"
 #include "QGCLoggingCategory.h"
 
+#include <QtQml/QQmlEngine>
+
 QGC_LOGGING_CATEGORY(QmlObjectListModelLog, "API.QmlObjectListModel")
 
 QmlObjectListModel::QmlObjectListModel(QObject* parent)
@@ -239,3 +241,4 @@ void QmlObjectListModel::clearAndDeleteContents()
     }
     clear();
 }
+#include "moc_QmlObjectListModel.cpp"

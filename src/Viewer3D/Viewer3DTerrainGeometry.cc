@@ -543,3 +543,4 @@ void Viewer3DTerrainGeometry::setRefCoordinate(const QGeoCoordinate &newRefCoord
     _refCoordinate = newRefCoordinate;
     emit refCoordinateChanged();
 }
+#include "moc_Viewer3DTerrainGeometry.cpp"

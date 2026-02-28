@@ -12,3 +12,4 @@ const QVariantList& GenericAutoPilotPlugin::vehicleComponents()
 
     return emptyList;
 }
+#include "moc_GenericAutoPilotPlugin.cpp"

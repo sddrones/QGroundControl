@@ -471,3 +471,4 @@ void BluetoothLink::_handlePermissionStatus(Qt::PermissionStatus permissionStatu
         qCDebug(BluetoothLinkLog) << "Bluetooth Permission Granted";
     }
 }
+#include "moc_BluetoothLink.cpp"

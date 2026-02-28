@@ -51,3 +51,4 @@ void RCToParamDialogController::_parameterUpdated()
     _ready = true;
     emit readyChanged(_ready);
 }
+#include "moc_RCToParamDialogController.cpp"

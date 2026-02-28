@@ -86,3 +86,4 @@ void HealthAndArmingCheckReport::setModeGroups(int takeoffModeGroup, int mission
     _takeoffModeGroup = takeoffModeGroup;
     _missionModeGroup = missionModeGroup;
 }
+#include "moc_HealthAndArmingCheckReport.cpp"

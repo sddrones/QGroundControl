@@ -99,3 +99,4 @@ void FactPanelController::_checkForMissingParameters()
         _missingParametersTimer.start();
     }
 }
+#include "moc_FactPanelController.cpp"

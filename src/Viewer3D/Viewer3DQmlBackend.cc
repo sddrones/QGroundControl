@@ -63,3 +63,4 @@ void Viewer3DQmlBackend::_gpsRefChangedEvent(QGeoCoordinate newGpsRef, bool isRe
         _gpsRefSet = GPS_REF_NOT_SET;
     }
 }
+#include "moc_Viewer3DQmlBackend.cpp"

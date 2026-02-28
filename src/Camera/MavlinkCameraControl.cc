@@ -75,3 +75,4 @@ QString MavlinkCameraControl::cameraModeToStr(CameraMode mode)
             return QStringLiteral("Unknown");
     }
 }
+#include "moc_MavlinkCameraControl.cpp"

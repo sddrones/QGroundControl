@@ -260,3 +260,4 @@ void TerrainQueryTest::_testTerrainAtCoordinateQuery()
     QVERIFY(result);
 }
 #endif
+#include "moc_TerrainQueryTest.cpp"

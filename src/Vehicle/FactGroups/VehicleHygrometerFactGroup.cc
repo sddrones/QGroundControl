@@ -37,3 +37,4 @@ void VehicleHygrometerFactGroup::_handleHygrometerSensor(const mavlink_message_t
 
     _setTelemetryAvailable(true);
 }
+#include "moc_VehicleHygrometerFactGroup.cpp"

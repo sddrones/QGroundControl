@@ -366,3 +366,4 @@ bool QGCCompassFilter::filter(QCompassReading *reading)
 ////////////////////////////////////////////////////////////////////
 
 } // namespace QGCDeviceInfo
+#include "moc_DeviceInfo.cpp"

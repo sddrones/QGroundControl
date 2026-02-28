@@ -288,3 +288,4 @@ void OsmParserThread::startThreadEvent(QString filePath)
 {
     parseOsmFile(filePath);
 }
+#include "moc_OsmParserThread.cpp"

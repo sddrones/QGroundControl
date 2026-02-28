@@ -456,3 +456,4 @@ void ShapeTest::_testKMLExportSchemaValidation()
     QVERIFY(!badCoordsResult.isValid);
     QVERIFY(badCoordsResult.errors.size() >= 2);  // lat and lon both out of range
 }
+#include "moc_ShapeTest.cpp"

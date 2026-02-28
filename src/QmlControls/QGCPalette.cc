@@ -124,3 +124,4 @@ void QGCPalette::_signalPaletteChanged()
 {
     emit paletteChanged();
 }
+#include "moc_QGCPalette.cpp"

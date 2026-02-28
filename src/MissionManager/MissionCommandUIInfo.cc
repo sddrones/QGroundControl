@@ -468,3 +468,4 @@ const MissionCmdParamInfo* MissionCommandUIInfo::getParamInfo(int index, bool& s
 
     return paramInfo;
 }
+#include "moc_MissionCommandUIInfo.cpp"

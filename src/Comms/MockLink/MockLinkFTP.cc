@@ -567,3 +567,4 @@ QString MockLinkFTP::_createTestTempFile(int size)
 
     return tmpFile.fileName();
 }
+#include "moc_MockLinkFTP.cpp"

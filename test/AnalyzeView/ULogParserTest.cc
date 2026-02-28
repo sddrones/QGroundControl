@@ -115,3 +115,4 @@ void ULogParserTest::_benchmarkStreamed()
 
     QVERIFY(!cameraFeedback.isEmpty());
 }
+#include "moc_ULogParserTest.cpp"

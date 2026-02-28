@@ -84,3 +84,4 @@ bool ScreenToolsController::fakeMobile()
     return qgcApp()->fakeMobile();
 }
 #endif
+#include "moc_ScreenToolsController.cpp"

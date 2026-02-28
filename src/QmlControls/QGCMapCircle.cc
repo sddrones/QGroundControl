@@ -148,3 +148,4 @@ void QGCMapCircle::setClockwiseRotation(bool clockwiseRotation)
         emit clockwiseRotationChanged(clockwiseRotation);
     }
 }
+#include "moc_QGCMapCircle.cpp"

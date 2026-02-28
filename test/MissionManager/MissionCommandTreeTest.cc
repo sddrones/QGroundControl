@@ -198,3 +198,4 @@ void MissionCommandTreeTest::testAllTrees()
     }
 
 }
+#include "moc_MissionCommandTreeTest.cpp"

@@ -30,3 +30,4 @@ QGCOptions::~QGCOptions()
 {
     // qCDebug(QGCOptionsLog) << Q_FUNC_INFO << this;
 }
+#include "moc_QGCOptions.cpp"

@@ -140,3 +140,4 @@ void StandardModes::availableModesMonitorReceived(uint8_t seq)
         request();
     }
 }
+#include "moc_StandardModes.cpp"

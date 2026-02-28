@@ -1293,3 +1293,4 @@ void NTRIPManager::_onCasterDisconnected(const QString& reason)
     }
     emit casterStatusChanged(_casterStatus);
 }
+#include "moc_NTRIP.cpp"

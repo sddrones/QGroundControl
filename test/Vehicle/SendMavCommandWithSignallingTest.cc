@@ -87,3 +87,4 @@ void SendMavCommandWithSignallingTest::_duplicateCommand(void)
     QCOMPARE(_mockLink->receivedMavCommandCount(MockLink::MAV_CMD_MOCKLINK_NO_RESPONSE),    1);
     QVERIFY(vehicle->_findMavCommandListEntryIndex(MAV_COMP_ID_AUTOPILOT1, MockLink::MAV_CMD_MOCKLINK_NO_RESPONSE) != -1);
 }
+#include "moc_SendMavCommandWithSignallingTest.cpp"

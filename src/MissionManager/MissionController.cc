@@ -2683,3 +2683,4 @@ void MissionController::setGlobalAltitudeMode(QGroundControlQmlGlobal::AltMode a
         emit globalAltitudeModeChanged();
     }
 }
+#include "moc_MissionController.cpp"

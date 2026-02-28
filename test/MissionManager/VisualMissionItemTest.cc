@@ -59,3 +59,4 @@ void VisualMissionItemTest::_createSpy(VisualMissionItem* visualItem, MultiSigna
     QCOMPARE(spy->init(visualItem, rgVisualItemSignals, cVisualItemSignals), true);
     *visualSpy = spy;
 }
+#include "moc_VisualMissionItemTest.cpp"

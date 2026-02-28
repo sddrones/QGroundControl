@@ -221,3 +221,4 @@ void TerrainQueryCopernicus::_parseCarpetData(const QJsonValue &carpetJson)
 
     emit carpetHeightsReceived(true, minHeight, maxHeight, carpet);
 }
+#include "moc_TerrainQueryCopernicus.cpp"

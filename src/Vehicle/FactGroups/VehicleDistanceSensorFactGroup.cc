@@ -59,3 +59,4 @@ void VehicleDistanceSensorFactGroup::handleMessage(Vehicle *vehicle, const mavli
 
     _setTelemetryAvailable(true);
 }
+#include "moc_VehicleDistanceSensorFactGroup.cpp"

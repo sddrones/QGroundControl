@@ -198,3 +198,4 @@ DECLARE_SETTINGSFACT_NO_FUNC(UnitsSettings, weightUnits)
     }
     return _weightUnitsFact;
 }
+#include "moc_UnitsSettings.cpp"

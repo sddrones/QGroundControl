@@ -329,3 +329,4 @@ void QGCMAVLinkMessage::_updateFields()
         }
     }
 }
+#include "moc_MAVLinkMessage.cpp"

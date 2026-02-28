@@ -196,3 +196,4 @@ void ActuatorTest::sendMavlinkRequest(int function, float value, float timeout)
             0);
     _commandInProgress = true;
 }
+#include "moc_ActuatorTesting.cpp"

@@ -360,3 +360,4 @@ void QGroundControlQmlGlobal::disableAllLoggingCategories()
 {
     QGCLoggingCategoryManager::instance()->disableAllCategories();
 }
+#include "moc_QGroundControlQmlGlobal.cpp"

@@ -38,3 +38,4 @@ void VehicleGPS2FactGroup::_handleGps2Raw(const mavlink_message_t &message)
 
     _setTelemetryAvailable(true);
 }
+#include "moc_VehicleGPS2FactGroup.cpp"

@@ -148,3 +148,4 @@ void VTOLLandingComplexItem::_updateFlightPathSegmentsDontCallDirectly(void)
 
     _masterController->missionController()->recalcTerrainProfile();
 }
+#include "moc_VTOLLandingComplexItem.cpp"

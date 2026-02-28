@@ -644,3 +644,4 @@ bool UDPLink::isSecureConnection() const
 {
     return QGCNetworkHelper::isNetworkEthernet();
 }
+#include "moc_UDPLink.cpp"

@@ -424,3 +424,4 @@ QString CameraCalc::_validCanonicalCameraName(const QString& cameraName)
 
     return canonicalCameraName;
 }
+#include "moc_CameraCalc.cpp"

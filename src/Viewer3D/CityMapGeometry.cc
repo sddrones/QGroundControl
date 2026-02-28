@@ -87,3 +87,4 @@ void CityMapGeometry::clearViewer()
     _vertexData.clear();
     update();
 }
+#include "moc_CityMapGeometry.cpp"

@@ -59,3 +59,4 @@ void WaitForMavlinkMessageState::_onTimeout()
 
     emit timeout();
 }
+#include "moc_WaitForMavlinkMessageState.cpp"

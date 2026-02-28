@@ -152,3 +152,4 @@ void SendMavCommandWithHandlerTest::_compIdAllFailure(void)
 
     _disconnectMockLink();
 }
+#include "moc_SendMavCommandWithHandlerTest.cpp"

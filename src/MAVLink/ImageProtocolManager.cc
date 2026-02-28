@@ -133,3 +133,4 @@ QImage ImageProtocolManager::_getImage()
 
     return image;
 }
+#include "moc_ImageProtocolManager.cpp"

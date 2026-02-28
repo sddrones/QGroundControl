@@ -176,3 +176,4 @@ void FactGroup::_setTelemetryAvailable (bool telemetryAvailable)
         emit telemetryAvailableChanged(_telemetryAvailable);
     }
 }
+#include "moc_FactGroup.cpp"

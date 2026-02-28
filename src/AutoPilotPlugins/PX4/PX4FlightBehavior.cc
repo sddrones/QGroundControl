@@ -74,3 +74,4 @@ QUrl PX4FlightBehavior::summaryQmlSource() const
 {
     return QUrl();
 }
+#include "moc_PX4FlightBehavior.cpp"

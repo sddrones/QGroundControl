@@ -130,3 +130,4 @@ void VehicleGPSAggregateFactGroup::updateFromGps(VehicleGPSFactGroup* gps1, Vehi
     _jammingStateFact.setRawValue(jamMerged == -1 ? 255 : jamMerged);
     _authenticationStateFact.setRawValue(authMerged == -1 ? 255 : authMerged);
 }
+#include "moc_VehicleGPSAggregateFactGroup.cpp"

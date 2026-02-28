@@ -373,3 +373,4 @@ void MultiVehicleManager::_setParameterReadyVehicleAvailable(bool parametersRead
         parameterReadyVehicleAvailableChanged(parametersReady);
     }
 }
+#include "moc_MultiVehicleManager.cpp"

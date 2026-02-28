@@ -15,3 +15,4 @@ void FactSystemTestGeneric::init(void)
     UnitTest::init();
     _init(MAV_AUTOPILOT_GENERIC);
 }
+#include "moc_FactSystemTestGeneric.cpp"

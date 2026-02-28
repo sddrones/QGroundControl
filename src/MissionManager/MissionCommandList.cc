@@ -73,3 +73,4 @@ MissionCommandUIInfo* MissionCommandList::getUIInfo(MAV_CMD command) const
 
     return _infoMap[command];
 }
+#include "moc_MissionCommandList.cpp"

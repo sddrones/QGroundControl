@@ -20,3 +20,4 @@ void PX4LogParserTest::_getTagsFromLogTest()
     QVERIFY(!qFuzzyIsNull(firstCameraFeedback.timestamp));
     QVERIFY(firstCameraFeedback.imageSequence != 0);*/
 }
+#include "moc_PX4LogParserTest.cpp"

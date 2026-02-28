@@ -30,3 +30,4 @@ QObject* ToolStripActionList::at(QQmlListProperty<QObject>* qmlListProperty, qsi
 qsizetype ToolStripActionList::count(QQmlListProperty<QObject>* qmlListProperty) {
     return reinterpret_cast<ToolStripActionList*>(qmlListProperty->data)->_objectList.count();
 }
+#include "moc_ToolStripActionList.cpp"

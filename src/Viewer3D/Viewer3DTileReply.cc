@@ -104,3 +104,4 @@ void Viewer3DTileReply::timeoutTimerEvent()
         _timeoutCounter++;
     }
 }
+#include "moc_Viewer3DTileReply.cpp"

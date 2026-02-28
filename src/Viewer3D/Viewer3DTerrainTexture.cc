@@ -179,3 +179,4 @@ void Viewer3DTerrainTexture::setTextureGeometry(MapTileQuery::TileStatistics_t t
     setRoiMaxCoordinate(tileInfo.coordinateMax);
     setTileCount(tileInfo.tileCounts);
 }
+#include "moc_Viewer3DTerrainTexture.cpp"

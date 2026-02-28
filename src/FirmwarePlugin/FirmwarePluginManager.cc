@@ -87,3 +87,4 @@ FirmwarePluginFactory *FirmwarePluginManager::_findPluginFactory(QGCMAVLink::Fir
 
     return nullptr;
 }
+#include "moc_FirmwarePluginManager.cpp"

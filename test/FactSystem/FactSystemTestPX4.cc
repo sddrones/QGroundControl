@@ -15,3 +15,4 @@ void FactSystemTestPX4::init(void)
     UnitTest::init();
     _init(MAV_AUTOPILOT_PX4);
 }
+#include "moc_FactSystemTestPX4.cpp"

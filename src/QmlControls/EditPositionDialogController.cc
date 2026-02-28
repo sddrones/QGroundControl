@@ -97,3 +97,4 @@ void EditPositionDialogController::setFromVehicle()
 {
     setCoordinate(MultiVehicleManager::instance()->activeVehicle()->coordinate());
 }
+#include "moc_EditPositionDialogController.cpp"

@@ -29,3 +29,4 @@ DECLARE_SETTINGSFACT(JoystickSettings, throttleModeCenterZero)
 DECLARE_SETTINGSFACT(JoystickSettings, enableManualControlExtensions)
 DECLARE_SETTINGSFACT(JoystickSettings, transmitterMode)
 DECLARE_SETTINGSFACT(JoystickSettings, exponentialPct)
+#include "moc_JoystickSettings.cpp"

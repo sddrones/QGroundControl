@@ -447,3 +447,4 @@ void FTPController::_handleExtractionFinished(bool success)
     _extractionProgress = 0.0F;
     emit extractionProgressChanged();
 }
+#include "moc_FTPController.cpp"

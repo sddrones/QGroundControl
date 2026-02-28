@@ -277,3 +277,4 @@ bool AudioOutput::_getMillisecondString(const QString &string, QString &match, i
 
     return result;
 }
+#include "moc_AudioOutput.cpp"

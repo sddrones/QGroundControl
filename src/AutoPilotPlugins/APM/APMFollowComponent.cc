@@ -5,3 +5,4 @@ APMFollowComponent::APMFollowComponent(Vehicle *vehicle, AutoPilotPlugin *autopi
 {
 
 }
+#include "moc_APMFollowComponent.cpp"

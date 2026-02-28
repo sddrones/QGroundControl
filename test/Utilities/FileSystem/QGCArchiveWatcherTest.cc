@@ -339,3 +339,4 @@ void QGCArchiveWatcherTest::_testWatchEmptyPath()
     QVERIFY(!watcher.watchDirectory(QString()));
     QVERIFY(watcher.watchedDirectories().isEmpty());
 }
+#include "moc_QGCArchiveWatcherTest.cpp"

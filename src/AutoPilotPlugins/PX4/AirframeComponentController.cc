@@ -151,3 +151,4 @@ Airframe::~Airframe()
 {
 
 }
+#include "moc_AirframeComponentController.cpp"

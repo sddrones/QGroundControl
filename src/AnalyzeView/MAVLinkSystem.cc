@@ -134,3 +134,4 @@ void QGCMAVLinkSystem::_checkCompID(const QGCMAVLinkMessage *message)
         emit compIDsChanged();
     }
 }
+#include "moc_MAVLinkSystem.cpp"

@@ -250,3 +250,4 @@ QGeoCoordinate MultiSignalSpy::pullQGeoCoordinateFromSignalIndex(quint32 index)
     QSignalSpy* spy = getSpyByIndex(index);
     return spy->value(0).value(0).value<QGeoCoordinate>();
 }
+#include "moc_MultiSignalSpy.cpp"

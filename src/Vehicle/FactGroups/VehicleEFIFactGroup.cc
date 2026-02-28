@@ -79,3 +79,4 @@ void VehicleEFIFactGroup::_handleEFIStatus(const mavlink_message_t &message)
 
     _setTelemetryAvailable(true);
 }
+#include "moc_VehicleEFIFactGroup.cpp"

@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QtCore/QAtomicInteger>
 #include <QtCore/QLoggingCategory>
 #include <QtCore/QMutex>
 #include <QtCore/QQueue>
@@ -72,6 +73,8 @@ private:
     void _onNewSourcePad(GstPad *pad);
     void _onNewDecoderPad(GstPad *pad);
     bool _addDecoder(GstElement *src);
+    /// UDP RTP: fixed H264 chain (valve -> rtpjitterbuffer -> rtph264depay -> h264parse -> avdec_h264) to avoid decodebin3 on Windows
+    bool _addDecoderUdpRtpH264(GstElement *src);
     bool _addVideoSink(GstPad *pad);
     void _noteTeeFrame();
     void _noteVideoSinkFrame();
@@ -93,21 +96,29 @@ private:
     static gboolean _padProbe(GstElement *element, GstPad *pad, gpointer user_data);
     static gboolean _filterParserCaps(GstElement *bin, GstPad *pad, GstElement *element, GstQuery *query, gpointer data);
     static GstPadProbeReturn _teeProbe(GstPad *pad, GstPadProbeInfo *info, gpointer user_data);
+    static GstPadProbeReturn _udpsrcProbe(GstPad *pad, GstPadProbeInfo *info, gpointer user_data);
     static GstPadProbeReturn _videoSinkProbe(GstPad *pad, GstPadProbeInfo *info, gpointer user_data);
     static GstPadProbeReturn _eosProbe(GstPad *pad, GstPadProbeInfo *info, gpointer user_data);
     static GstPadProbeReturn _keyframeWatch(GstPad *pad, GstPadProbeInfo *info, gpointer user_data);
 
     GstElement *_decoder = nullptr;
+    GstElement *_decoderCapsFilter = nullptr;  // valve -> capsfilter(H264/H265) -> decodebin3, helps Windows negotiate
     GstElement *_decoderValve = nullptr;
+    GstElement *_videoConvert = nullptr;   // decoder -> videoconvert -> capsfilter -> sink
+    GstElement *_videoCapsFilter = nullptr; // force I420 for qml6glsink (avoids not-negotiated on Windows)
     GstElement *_fileSink = nullptr;
     GstElement *_pipeline = nullptr;
     GstElement *_recorderValve = nullptr;
     GstElement *_source = nullptr;
+    GstElement *_sourceQueue = nullptr;  // source -> sourceQueue -> tee, avoids tee back-pressure blocking parsebin
     GstElement *_tee = nullptr;
     GstElement *_videoSink = nullptr;
     GstVideoWorker *_worker = nullptr;
     gulong _teeProbeId = 0;
     gulong _videoSinkProbeId = 0;
+    gulong _udpsrcProbeId = 0;  // probe on udpsrc src pad to count received buffers (diagnostic)
+    qint64 _streamStartTime = 0;  // when start() began; first 10s use longer timeout for "start ffmpeg after QGC"
+    QAtomicInteger<quint64> _udpsrcRecvCount{0};
 
     static constexpr const char *_kFileMux[FILE_FORMAT_MAX + 1] = {
         "matroskamux",

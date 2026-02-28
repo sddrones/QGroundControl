@@ -487,3 +487,4 @@ void SerialLink::_writeBytes(const QByteArray &data)
 {
     (void) QMetaObject::invokeMethod(_worker, "writeData", Qt::QueuedConnection, Q_ARG(QByteArray, data));
 }
+#include "moc_SerialLink.cpp"

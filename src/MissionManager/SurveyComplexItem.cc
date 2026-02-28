@@ -1355,3 +1355,4 @@ void SurveyComplexItem::_updateWizardMode(void)
         setWizardMode(false);
     }
 }
+#include "moc_SurveyComplexItem.cpp"

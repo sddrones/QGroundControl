@@ -11,3 +11,4 @@ void BlankPlanCreator::createPlan(const QGeoCoordinate& /*mapCenterCoord*/)
 {
     _planMasterController->removeAll();
 }
+#include "moc_BlankPlanCreator.cpp"

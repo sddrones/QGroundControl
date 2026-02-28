@@ -22,3 +22,4 @@ QGCStateMachine::QGCStateMachine(const QString& machineName, Vehicle *vehicle, Q
 
     connect(this, &QGCStateMachine::stopped, this, [this] () { this->deleteLater(); });
 }
+#include "moc_QGCStateMachine.cpp"

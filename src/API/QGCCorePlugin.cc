@@ -356,3 +356,4 @@ void QGCCorePlugin::_setShowAdvancedUI(bool show)
         emit showAdvancedUIChanged(show);
     }
 }
+#include "moc_QGCCorePlugin.cpp"

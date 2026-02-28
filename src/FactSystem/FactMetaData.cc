@@ -1264,6 +1264,10 @@ FactMetaData *FactMetaData::createFromJsonObject(const QJsonObject &json, const 
         defaultValueJsonKey = _mobileDefaultValueJsonKey;
     }
 #endif
+    // Backward compatibility: some JSON (e.g. NTRIP.SettingsGroup.json) use "defaultValue"
+    if (!json.contains(defaultValueJsonKey) && json.contains(QStringLiteral("defaultValue"))) {
+        defaultValueJsonKey = QStringLiteral("defaultValue");
+    }
 
     if (json.contains(defaultValueJsonKey)) {
         const QJsonValue jsonValue = json[defaultValueJsonKey];
@@ -1600,3 +1604,4 @@ QVariant FactMetaData::cookedUserMax() const
 
     return _rawTranslator(_rawUserMax);
 }
+#include "moc_FactMetaData.cpp"

@@ -81,3 +81,4 @@ void SectionTest::_commonScanTest(Section* section)
     QCOMPARE(section->scanForSection(&complexVisualItems, scanIndex), false);
     QCOMPARE(scanIndex, 0);
 }
+#include "moc_SectionTest.cpp"

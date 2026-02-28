@@ -236,3 +236,4 @@ void ADSBTCPLink::_parseAndEmitHeading(ADSB::VehicleInfo_t &adsbInfo, const QStr
 
     emit adsbVehicleUpdate(adsbInfo);
 }
+#include "moc_ADSBTCPLink.cpp"

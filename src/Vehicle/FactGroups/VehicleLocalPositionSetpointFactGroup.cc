@@ -40,3 +40,4 @@ void VehicleLocalPositionSetpointFactGroup::handleMessage(Vehicle *vehicle, cons
 
     _setTelemetryAvailable(true);
 }
+#include "moc_VehicleLocalPositionSetpointFactGroup.cpp"

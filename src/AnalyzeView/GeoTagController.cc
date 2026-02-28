@@ -168,3 +168,4 @@ void GeoTagController::startTagging()
 
     (void) QMetaObject::invokeMethod(_workerThread, "start", Qt::AutoConnection);
 }
+#include "moc_GeoTagController.cpp"

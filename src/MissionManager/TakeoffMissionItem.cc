@@ -181,3 +181,4 @@ void TakeoffMissionItem::_setLaunchCoordinate(const QGeoCoordinate& launchCoordi
         SimpleMissionItem::setCoordinate(takeoffCoordinate);
     }
 }
+#include "moc_TakeoffMissionItem.cpp"

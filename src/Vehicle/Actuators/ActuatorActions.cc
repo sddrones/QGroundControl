@@ -72,3 +72,4 @@ ActionGroup::ActionGroup([[maybe_unused]] QObject *parent, const QString &label,
     : _label(label), _type(type)
 {
 }
+#include "moc_ActuatorActions.cpp"

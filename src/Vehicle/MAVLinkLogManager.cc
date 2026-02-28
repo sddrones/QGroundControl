@@ -896,3 +896,4 @@ QString MAVLinkLogManager::_makeFilename(const QString &baseName) const
     filePath += _ulogExtension;
     return filePath;
 }
+#include "moc_MAVLinkLogManager.cpp"

@@ -81,3 +81,4 @@ void QGCFenceCircle::setInclusion(bool inclusion)
         emit inclusionChanged(inclusion);
     }
 }
+#include "moc_QGCFenceCircle.cpp"

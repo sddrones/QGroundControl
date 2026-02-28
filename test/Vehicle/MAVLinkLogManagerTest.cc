@@ -15,3 +15,4 @@ void MAVLinkLogManagerTest::_testInitMAVLinkLogManager()
     MAVLinkLogManager *const mavlinkLogManager = new MAVLinkLogManager(vehicle, this);
     QVERIFY(mavlinkLogManager);
 }
+#include "moc_MAVLinkLogManagerTest.cpp"

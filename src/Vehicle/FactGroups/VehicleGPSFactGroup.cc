@@ -131,3 +131,4 @@ void VehicleGPSFactGroup::_handleGnssIntegrity(const mavlink_message_t& message)
 
     emit gnssIntegrityReceived();
 }
+#include "moc_VehicleGPSFactGroup.cpp"

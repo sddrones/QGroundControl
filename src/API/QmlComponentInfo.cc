@@ -16,3 +16,4 @@ QmlComponentInfo::~QmlComponentInfo()
 {
     // qCDebug(QmlComponentInfoLog) << Q_FUNC_INFO << this;
 }
+#include "moc_QmlComponentInfo.cpp"

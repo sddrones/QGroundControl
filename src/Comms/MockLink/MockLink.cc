@@ -2083,3 +2083,4 @@ int MockLink::_availableModesCount() const
 {
     return _availableFlightModes.count() - (_availableModesMonitorSeqNumber == 0 ? 1 : 0); // Exclude the delayed mode
 }
+#include "moc_MockLink.cpp"

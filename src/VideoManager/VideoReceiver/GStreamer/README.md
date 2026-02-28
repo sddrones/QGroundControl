@@ -140,6 +140,28 @@ GSTREAMER_1_0_ROOT_X86_64
 GSTREAMER_1_0_ROOT_MSVC_X86_64
 GSTREAMER_1_0_ROOT_MINGW_X86_64
 
+#### Windows (MinGW build) – video with Qt/MinGW toolchain
+
+If you build QGroundControl with **MinGW** (e.g. Qt's mingw_64 kit), you must use **MinGW-built GStreamer**. Using MSVC GStreamer DLLs with a MinGW-built exe causes "32 bit pseudo relocation" and the app will not show a window.
+
+1. **Download MinGW GStreamer** (runtime + dev, 64-bit). Official MinGW packages are under:
+   - <https://gstreamer.freedesktop.org/pkg/windows/>
+   - Open a version folder (e.g. **1.22.12** or **1.24.13**), then the **mingw** subfolder.
+   - Install both:
+     - `gstreamer-1.0-mingw-x86_64-<version>.msi` (runtime)
+     - `gstreamer-1.0-devel-mingw-x86_64-<version>.msi` (development)
+   - If a given version has no `mingw` subfolder, try **1.20.7** or another version that lists `mingw`.
+
+2. **Install to a single root** (e.g. `D:\Dev\gstreamer\1.0\mingw_x86_64`). The installers usually install to `C:\gstreamer\1.0\mingw_x86_64` or similar; you can move it or set the env var to that path.
+
+3. **Set the environment variable** (optional if you use the default path):
+   - `GSTREAMER_1_0_ROOT_MINGW_X86_64=D:\Dev\gstreamer\1.0\mingw_x86_64`  
+   (or the path where you installed MinGW GStreamer; use forward slashes or escaped backslashes in scripts.)
+
+4. **Configure and build** with the same MinGW preset (e.g. `windows-debug`). CMake will pick MinGW GStreamer when `GSTREAMER_1_0_ROOT_MINGW_X86_64` is set or when it finds `D:\Dev\gstreamer\1.0\mingw_x86_64` (or `C:\gstreamer\1.0\mingw_x86_64`).
+
+5. **Deploy** (after building): run `tools\deploy-qt-dlls.ps1`, then run `tools\deploy-gstreamer-dlls.ps1`. For the GStreamer script to copy from MinGW GStreamer, set `GSTREAMER_1_0_ROOT_MINGW_X86_64` before running it, or install MinGW GStreamer to `D:\Dev\gstreamer\1.0\mingw_x86_64` so the script can find it automatically.
+
 ### Gstreamer Config
 
 When running QGC, you can provide the command line options to configure GStreamer:

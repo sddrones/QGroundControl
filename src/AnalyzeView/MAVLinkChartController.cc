@@ -173,3 +173,4 @@ void MAVLinkChartController::delSeries(QGCMAVLinkMessageField *field)
         }
     }
 }
+#include "moc_MAVLinkChartController.cpp"

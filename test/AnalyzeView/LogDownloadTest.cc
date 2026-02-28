@@ -50,3 +50,4 @@ void LogDownloadTest::_downloadTest()
 
     (void) QFile::remove(downloadFile);
 }
+#include "moc_LogDownloadTest.cpp"

@@ -103,3 +103,4 @@ VehicleObjectAvoidance::distance(int i)
     }
     return 0;
 }
+#include "moc_VehicleObjectAvoidance.cpp"

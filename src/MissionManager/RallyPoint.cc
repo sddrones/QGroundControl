@@ -104,3 +104,4 @@ void RallyPoint::_sendCoordinateChanged(void)
 {
     emit coordinateChanged(coordinate());
 }
+#include "moc_RallyPoint.cpp"

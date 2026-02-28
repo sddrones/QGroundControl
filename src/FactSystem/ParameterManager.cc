@@ -1594,3 +1594,4 @@ void ParameterManager::_decrementPendingWriteCount()
         emit pendingWritesChanged(false);
     }
 }
+#include "moc_ParameterManager.cpp"

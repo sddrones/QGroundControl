@@ -104,3 +104,4 @@ QString QGCFileDialogController::urlToLocalFile(QUrl url)
 
     return url.toString();
 }
+#include "moc_QGCFileDialogController.cpp"

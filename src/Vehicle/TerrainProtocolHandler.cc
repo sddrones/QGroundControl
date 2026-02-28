@@ -167,3 +167,4 @@ void TerrainProtocolHandler::_sendTerrainData(const QGeoCoordinate &swCorner, ui
         _vehicle->sendMessageOnLinkThreadSafe(sharedLink.get(), msg);
     }
 }
+#include "moc_TerrainProtocolHandler.cpp"

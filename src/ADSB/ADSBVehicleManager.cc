@@ -208,3 +208,4 @@ void ADSBVehicleManager::_linkError(const QString &errorMsg, bool stopped)
 
     qgcApp()->showAppMessage(msg);
 }
+#include "moc_ADSBVehicleManager.cpp"

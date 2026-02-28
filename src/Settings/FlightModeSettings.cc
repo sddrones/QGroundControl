@@ -17,3 +17,4 @@ DECLARE_SETTINGSFACT(FlightModeSettings, apmHiddenFlightModesRoverBoat)
 DECLARE_SETTINGSFACT(FlightModeSettings, apmHiddenFlightModesSub)
 DECLARE_SETTINGSFACT(FlightModeSettings, apmHiddenFlightModesAirship)
 DECLARE_SETTINGSFACT(FlightModeSettings, requireModeChangeConfirmation)
+#include "moc_FlightModeSettings.cpp"

@@ -74,3 +74,4 @@ void QGCFencePolygon::setInclusion(bool inclusion)
         emit inclusionChanged(inclusion);
     }
 }
+#include "moc_QGCFencePolygon.cpp"

@@ -281,3 +281,4 @@ void MissionManager::_handleHeartbeat(const mavlink_message_t& message)
         emit lastCurrentIndexChanged(_lastCurrentIndex);
     }
 }
+#include "moc_MissionManager.cpp"

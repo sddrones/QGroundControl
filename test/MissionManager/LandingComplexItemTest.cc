@@ -402,3 +402,4 @@ void SimpleLandingComplexItem::_updateFlightPathSegmentsDontCallDirectly(void)
 
     _masterController->missionController()->recalcTerrainProfile();
 }
+#include "moc_LandingComplexItemTest.cpp"

@@ -157,3 +157,4 @@ void BatteryFactGroup::_timeRemainingChanged(const QVariant &value)
         _timeRemainingStrFact.setRawValue(QString::asprintf("%02dH:%02dM:%02dS", hours, minutes, seconds));
     }
 }
+#include "moc_BatteryFactGroupListModel.cpp"

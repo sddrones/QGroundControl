@@ -13,3 +13,4 @@ void QGCSerialPortInfoTest::_testLoadJsonData()
     QVERIFY(!QGCSerialPortInfo::_boardDescriptionFallbackList.isEmpty());
     QVERIFY(!QGCSerialPortInfo::_boardManufacturerFallbackList.isEmpty());
 }
+#include "moc_QGCSerialPortInfoTest.cpp"

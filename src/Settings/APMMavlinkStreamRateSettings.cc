@@ -67,3 +67,4 @@ void APMMavlinkStreamRateSettings::_updateStreamRateExtra3(QVariant value)
 {
     _updateStreamRateWorker(MAV_DATA_STREAM_EXTRA3, value);
 }
+#include "moc_APMMavlinkStreamRateSettings.cpp"

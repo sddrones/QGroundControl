@@ -11,3 +11,4 @@ HorizontalFactValueGrid::HorizontalFactValueGrid(QQuickItem* parent)
 {
 
 }
+#include "moc_HorizontalFactValueGrid.cpp"

@@ -202,3 +202,4 @@ void QGCLogging::writeMessages(const QString &destFile)
         emit writeFinished(success);
     });
 }
+#include "moc_QGCLogging.cpp"

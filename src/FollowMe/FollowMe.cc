@@ -202,3 +202,4 @@ bool FollowMe::_isFollowFlightMode(const Vehicle *vehicle, const QString &flight
 {
     return (flightMode.compare(vehicle->followFlightMode()) == 0);
 }
+#include "moc_FollowMe.cpp"

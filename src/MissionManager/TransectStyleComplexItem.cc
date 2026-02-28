@@ -1438,3 +1438,4 @@ double TransectStyleComplexItem::maxAMSLAltitude(void) const
         return _cameraCalc.distanceToSurface()->rawValue().toDouble() + (_cameraCalc.distanceMode() == QGroundControlQmlGlobal::AltitudeModeRelative ? _missionController->plannedHomePosition().altitude() : 0);
     }
 }
+#include "moc_TransectStyleComplexItem.cpp"

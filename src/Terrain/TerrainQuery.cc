@@ -318,3 +318,4 @@ void TerrainPolyPathQuery::_terrainDataReceived(bool success, const TerrainPathQ
         _pathQuery->requestData(_rgCoords[_curIndex], _rgCoords[_curIndex + 1]);
     }
 }
+#include "moc_TerrainQuery.cpp"

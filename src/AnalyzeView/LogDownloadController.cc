@@ -662,3 +662,4 @@ void LogDownloadController::_handleCompressionFinished(bool success)
     Q_UNUSED(success)
     // Not implemented - compression API is decompression-only
 }
+#include "moc_LogDownloadController.cpp"

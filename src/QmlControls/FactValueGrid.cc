@@ -361,3 +361,4 @@ void FactValueGrid::_resetFromSettings(void)
 
     _preventSaveSettings = false;
 }
+#include "moc_FactValueGrid.cpp"

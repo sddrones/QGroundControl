@@ -11,3 +11,4 @@ ShowAppMessageState::ShowAppMessageState(QState* parentState, const QString& app
         emit advance();
     });
 }
+#include "moc_ShowAppMessageState.cpp"

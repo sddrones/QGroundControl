@@ -180,3 +180,4 @@ void ComponentInformationCache::removeOldEntries()
         --_numFiles;
     }
 }
+#include "moc_ComponentInformationCache.cpp"

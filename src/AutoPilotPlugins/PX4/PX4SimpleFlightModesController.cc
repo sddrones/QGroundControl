@@ -168,3 +168,4 @@ void PX4SimpleFlightModesController::channelValuesChanged(QVector<int> pwmValues
 
     emit activeFlightModeChanged(_activeFlightMode);
 }
+#include "moc_PX4SimpleFlightModesController.cpp"

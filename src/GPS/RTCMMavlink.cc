@@ -89,3 +89,4 @@ void RTCMMavlink::_calculateBandwith(qsizetype bytes)
         _bandwidthByteCounter = 0;
     }
 }
+#include "moc_RTCMMavlink.cpp"

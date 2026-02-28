@@ -490,3 +490,4 @@ void RemoteIDManager::_updateLastGCSPositionInfo(QGeoPositionInfo update)
         _lastGeoPositionTimeStamp = update.timestamp().toUTC();
     }
 }
+#include "moc_RemoteIDManager.cpp"

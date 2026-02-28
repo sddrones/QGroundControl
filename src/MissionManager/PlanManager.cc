@@ -961,3 +961,4 @@ void PlanManager::_setTransactionInProgress(TransactionType_t type)
         emit inProgressChanged(inProgress());
     }
 }
+#include "moc_PlanManager.cpp"

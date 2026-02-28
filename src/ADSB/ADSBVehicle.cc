@@ -88,3 +88,4 @@ void ADSBVehicle::update(const ADSB::VehicleInfo_t &vehicleInfo)
 
     _lastUpdateTimer.start();
 }
+#include "moc_ADSBVehicle.cpp"

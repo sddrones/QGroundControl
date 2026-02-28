@@ -60,3 +60,4 @@ QUrl ActuatorComponent::summaryQmlSource(void) const
 {
     return QUrl();
 }
+#include "moc_ActuatorComponent.cpp"

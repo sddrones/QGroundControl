@@ -49,3 +49,4 @@ void SendMavlinkMessageState::_sendMessage()
 
     emit advance();
 }
+#include "moc_SendMavlinkMessageState.cpp"

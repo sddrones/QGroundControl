@@ -181,3 +181,4 @@ void LinkConfiguration::setHighLatency(bool hl)
         emit highLatencyChanged();
     }
 }
+#include "moc_LinkConfiguration.cpp"

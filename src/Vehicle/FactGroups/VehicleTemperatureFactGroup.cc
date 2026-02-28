@@ -87,3 +87,4 @@ void VehicleTemperatureFactGroup::_handleScaledPressure3(const mavlink_message_t
 
     _setTelemetryAvailable(true);
 }
+#include "moc_VehicleTemperatureFactGroup.cpp"

@@ -255,3 +255,4 @@ QString APMFrameClass::_findImageResourceRover(int frameClass, int frameType)
 
     return QStringLiteral("AirframeUnknown");
 }
+#include "moc_APMAirframeComponentController.cpp"

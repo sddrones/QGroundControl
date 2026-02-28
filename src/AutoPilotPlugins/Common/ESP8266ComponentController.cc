@@ -313,3 +313,4 @@ void ESP8266ComponentController::_mavCommandResult(int vehicleId, int component,
         }
     }
 }
+#include "moc_ESP8266ComponentController.cpp"

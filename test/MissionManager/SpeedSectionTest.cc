@@ -286,3 +286,4 @@ void SpeedSectionTest::_testSpecifiedFlightSpeedChanged(void)
     _speedSection->flightSpeed()->setRawValue(_speedSection->flightSpeed()->rawValue().toDouble() + 1);
     QVERIFY(_spySpeed->checkSignalByMask(specifiedFlightSpeedChangedMask));
 }
+#include "moc_SpeedSectionTest.cpp"

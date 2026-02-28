@@ -122,7 +122,7 @@
 {
     "name":             "lowLatencyMode",
     "shortDesc": "Tweaks video for lower latency",
-    "longDesc":  "If this option is enabled, the rtpjitterbuffer is removed and the video sink is set to assynchronous mode, reducing the latency by about 200 ms.",
+    "longDesc":  "If this option is enabled, the rtpjitterbuffer is removed, the video sink is set to assynchronous mode, RTSP and decoder queue buffering are minimized, reducing the latency (about 200 ms by default; with a stable link, under 100 ms may be achievable).",
     "type":             "bool",
     "default":     false
 },

@@ -282,3 +282,4 @@ void QGCCompressionJob::_setErrorString(const QString &error)
         emit errorStringChanged(_errorString);
     }
 }
+#include "moc_QGCCompressionJob.cpp"

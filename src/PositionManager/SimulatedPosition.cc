@@ -82,3 +82,4 @@ void SimulatedPosition::_vehicleHomePositionChanged(QGeoCoordinate homePosition)
         }
     }
 }
+#include "moc_SimulatedPosition.cpp"

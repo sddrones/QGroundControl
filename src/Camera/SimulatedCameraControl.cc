@@ -195,3 +195,4 @@ void SimulatedCameraControl::setPhotoCaptureMode(MavlinkCameraControl::PhotoCapt
         emit photoCaptureModeChanged();
     }
 }
+#include "moc_SimulatedCameraControl.cpp"

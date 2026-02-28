@@ -80,3 +80,4 @@ void CompInfoGeneral::setJson(const QString& metadataJsonFileName)
         qCDebug(CompInfoGeneralLog) << "Metadata type : uri : crc" << type << uris.uriMetaData << uris.crcMetaData;
     }
 }
+#include "moc_CompInfoGeneral.cpp"

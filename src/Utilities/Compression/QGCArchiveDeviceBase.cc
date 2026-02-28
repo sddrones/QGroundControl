@@ -238,3 +238,4 @@ void QGCArchiveDeviceBase::resetState()
     _formatName.clear();
     _filterName.clear();
 }
+#include "moc_QGCArchiveDeviceBase.cpp"

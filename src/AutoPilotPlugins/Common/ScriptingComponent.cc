@@ -6,3 +6,4 @@ ScriptingComponent::ScriptingComponent(Vehicle *vehicle, AutoPilotPlugin *autopi
 {
 
 }
+#include "moc_ScriptingComponent.cpp"

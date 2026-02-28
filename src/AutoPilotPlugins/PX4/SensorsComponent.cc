@@ -124,3 +124,4 @@ QUrl SensorsComponent::summaryQmlSource(void) const
  {
     return _airspeedCalSupported() && _vehicle->parameterManager()->getParameter(ParameterManager::defaultComponentId, "SENS_DPRES_OFF")->rawValue().toFloat() == 0.0f;
  }
+#include "moc_SensorsComponent.cpp"

@@ -34,3 +34,4 @@ void SigningTest::_testCreateSetupSigning()
     QCOMPARE(setup_signing.target_system, target_system.sysid);
     QCOMPARE(setup_signing.target_component, target_system.compid);
 }
+#include "moc_SigningTest.cpp"

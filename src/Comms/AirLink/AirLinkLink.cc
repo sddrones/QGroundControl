@@ -204,3 +204,4 @@ void AirLinkLink::_setConnectFlag(bool connect)
     QMutexLocker locker(&_mutex);
     _needToConnect = connect;
 }
+#include "moc_AirLinkLink.cpp"

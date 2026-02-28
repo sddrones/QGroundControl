@@ -85,3 +85,4 @@ void VehicleGeneratorFactGroup::_updateGeneratorFlags(const QVariant &value)
 
     emit flagsListGeneratorChanged();
 }
+#include "moc_VehicleGeneratorFactGroup.cpp"

@@ -426,3 +426,4 @@ void MockLinkMissionItemHandler::shutdown()
 {
     _missionItemResponseTimer.stop();
 }
+#include "moc_MockLinkMissionItemHandler.cpp"

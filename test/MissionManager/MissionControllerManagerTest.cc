@@ -53,3 +53,4 @@ void MissionControllerManagerTest::_checkInProgressValues(bool inProgress)
     QCOMPARE(_missionManager->inProgress(), inProgress);
     QCOMPARE(_multiSpyMissionManager->pullBoolFromSignalIndex(inProgressChangedSignalIndex), inProgress);
 }
+#include "moc_MissionControllerManagerTest.cpp"

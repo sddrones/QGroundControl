@@ -77,3 +77,4 @@ void APMRadioComponent::_triggerChanged()
     // Control mapping may have changed so we need to reset triggers
     _connectSetupTriggers();
 }
+#include "moc_APMRadioComponent.cpp"

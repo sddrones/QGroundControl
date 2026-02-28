@@ -26,3 +26,4 @@ DECLARE_SETTINGGROUP(MavlinkActions, "MavlinkActions")
 
 DECLARE_SETTINGSFACT(MavlinkActionsSettings, flyViewActionsFile)
 DECLARE_SETTINGSFACT(MavlinkActionsSettings, joystickActionsFile)
+#include "moc_MavlinkActionsSettings.cpp"

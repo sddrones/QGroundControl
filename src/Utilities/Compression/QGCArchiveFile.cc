@@ -131,3 +131,4 @@ bool QGCArchiveFile::seekToEntry()
     _errorString = QStringLiteral("Entry not found in archive: ") + _entryName;
     return false;
 }
+#include "moc_QGCArchiveFile.cpp"

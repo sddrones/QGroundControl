@@ -356,3 +356,4 @@ void QGCStreamingDecompressionTest::_testMultipleOpens()
 
     QCOMPARE(data1, data2);
 }
+#include "moc_QGCStreamingDecompressionTest.cpp"

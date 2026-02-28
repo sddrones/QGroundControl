@@ -281,3 +281,4 @@ void MissionControllerTest::_testGlobalAltMode(void)
         }
     }
 }
+#include "moc_MissionControllerTest.cpp"

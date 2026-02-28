@@ -59,3 +59,4 @@ void MissionCommandTreeEditorTest::testEditors(void)
         }
     }
 }
+#include "moc_MissionCommandTreeEditorTest.cpp"

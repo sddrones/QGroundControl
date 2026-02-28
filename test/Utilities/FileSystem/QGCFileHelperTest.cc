@@ -633,3 +633,4 @@ void QGCFileHelperTest::_testReplaceFileFromTempWithBackup()
     QCOMPARE(backup.readAll(), originalContent);
 }
 
+#include "moc_QGCFileHelperTest.cpp"

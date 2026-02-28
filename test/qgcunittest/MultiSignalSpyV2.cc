@@ -275,3 +275,4 @@ quint64 MultiSignalSpyV2::signalNameToMask(const char* signalName)
 
     return 0;
 }
+#include "moc_MultiSignalSpyV2.cpp"

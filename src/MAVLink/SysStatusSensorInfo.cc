@@ -104,3 +104,4 @@ QStringList SysStatusSensorInfo::sensorStatus() const
 
     return rgStatus;
 }
+#include "moc_SysStatusSensorInfo.cpp"

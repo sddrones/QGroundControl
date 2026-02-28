@@ -820,3 +820,4 @@ void FinishVideoInitialization::run()
     qCDebug(VideoManagerLog) << "FinishVideoInitialization::run";
     QMetaObject::invokeMethod(VideoManager::instance(), &VideoManager::_initAfterQmlIsReady, Qt::QueuedConnection);
 }
+#include "moc_VideoManager.cpp"

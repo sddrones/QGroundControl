@@ -25,3 +25,4 @@ DECLARE_SETTINGSFACT(RemoteIDSettings,  altitudeFixed)
 DECLARE_SETTINGSFACT(RemoteIDSettings,  classificationType)
 DECLARE_SETTINGSFACT(RemoteIDSettings,  categoryEU)
 DECLARE_SETTINGSFACT(RemoteIDSettings,  classEU)
+#include "moc_RemoteIDSettings.cpp"

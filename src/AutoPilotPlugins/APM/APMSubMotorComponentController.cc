@@ -16,3 +16,4 @@ void APMSubMotorComponentController::_handleNewMessages(int sysid, int component
         emit motorDetectionMessagesChanged();
     }
 }
+#include "moc_APMSubMotorComponentController.cpp"

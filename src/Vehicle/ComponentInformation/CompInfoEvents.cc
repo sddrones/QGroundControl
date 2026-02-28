@@ -11,3 +11,4 @@ void CompInfoEvents::setJson(const QString& metadataJsonFileName)
 {
     vehicle->setEventsMetadata(compId, metadataJsonFileName);
 }
+#include "moc_CompInfoEvents.cpp"

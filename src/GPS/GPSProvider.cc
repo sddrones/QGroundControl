@@ -260,3 +260,4 @@ void GPSProvider::_sendRTCMData()
     }
     delete[] fakeData;
 }
+#include "moc_GPSProvider.cpp"

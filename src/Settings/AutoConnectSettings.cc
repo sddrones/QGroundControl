@@ -106,3 +106,4 @@ DECLARE_SETTINGSFACT_NO_FUNC(AutoConnectSettings, autoConnectZeroConf)
     }
     return _autoConnectZeroConfFact;
 }
+#include "moc_AutoConnectSettings.cpp"

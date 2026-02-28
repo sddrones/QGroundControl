@@ -12,3 +12,4 @@ FunctionState::FunctionState(const QString& stateName, QState* parentState, std:
         emit advance();
     });
 }
+#include "moc_FunctionState.cpp"

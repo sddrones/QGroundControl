@@ -314,3 +314,4 @@ bool RallyPointController::isEmpty(void) const
 {
     return _points.count() == 0;
 }
+#include "moc_RallyPointController.cpp"

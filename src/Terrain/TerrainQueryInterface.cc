@@ -170,3 +170,4 @@ void TerrainOnlineQuery::_sslErrors(const QList<QSslError> &errors)
         }
     }
 }
+#include "moc_TerrainQueryInterface.cpp"

@@ -29,3 +29,4 @@ FirmwarePluginFactoryRegister *FirmwarePluginFactoryRegister::instance()
 {
     return _firmwarePluginFactoryRegisterInstance();
 }
+#include "moc_FirmwarePluginFactory.cpp"

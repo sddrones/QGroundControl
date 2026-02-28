@@ -102,3 +102,4 @@ double FactValueSliderListModel::_valueAtPrecision(double value) const
     const double precision = qPow(10, _fact.decimalPlaces());
     return (qRound(value * precision) / precision);
 }
+#include "moc_FactValueSliderListModel.cpp"

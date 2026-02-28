@@ -131,3 +131,4 @@ void RequestMessageTest::_compIdAllFailure(void)
 
     _disconnectMockLink();
 }
+#include "moc_RequestMessageTest.cpp"

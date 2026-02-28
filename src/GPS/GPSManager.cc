@@ -24,3 +24,4 @@ GPSManager *GPSManager::instance()
 {
     return _gpsManager();
 }
+#include "moc_GPSManager.cpp"

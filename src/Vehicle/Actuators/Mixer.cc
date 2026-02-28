@@ -658,3 +658,4 @@ void Mixers::unsubscribeFacts()
     }
     _subscribedFactsGeometry.clear();
 }
+#include "moc_Mixer.cpp"

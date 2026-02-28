@@ -279,3 +279,4 @@ void SettingsManager::adjustSettingMetaData(const QString &settingsGroup, FactMe
     // Give QGCCorePlugin a whack at it too
     QGCCorePlugin::instance()->adjustSettingMetaData(settingsGroup, metaData, visible);
 }
+#include "moc_SettingsManager.cpp"

@@ -312,3 +312,4 @@ QObject* CompInfoParam::_getOpaqueParameterMetaData(void)
 
     return _opaqueParameterMetaData;
 }
+#include "moc_CompInfoParam.cpp"

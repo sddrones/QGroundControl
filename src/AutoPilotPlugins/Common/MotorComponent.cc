@@ -6,3 +6,4 @@ MotorComponent::MotorComponent(Vehicle *vehicle, AutoPilotPlugin *autopilot, QOb
 {
 
 }
+#include "moc_MotorComponent.cpp"

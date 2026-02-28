@@ -34,3 +34,4 @@ QString QGCState::stateName() const
         return objectName();
     }
 }
+#include "moc_QGCState.cpp"

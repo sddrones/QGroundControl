@@ -58,11 +58,22 @@ qt_add_qml_module(AnalyzeViewModule
 # ULog Parser Integration
 # ============================================================================
 
-CPMAddPackage(
-    NAME ulog_cpp
-    GITHUB_REPOSITORY PX4/ulog_cpp
-    GIT_TAG v1.0.1
-)
+# Try to use local ulog_cpp first, fallback to GitHub download
+set(ulog_cpp_local_path "${CMAKE_SOURCE_DIR}/external/ulog_cpp")
+if(EXISTS "${ulog_cpp_local_path}/CMakeLists.txt")
+    message(STATUS "Using local ulog_cpp from ${ulog_cpp_local_path}")
+    CPMAddPackage(
+        NAME ulog_cpp
+        SOURCE_DIR ${ulog_cpp_local_path}
+    )
+else()
+    message(STATUS "Downloading ulog_cpp from GitHub...")
+    CPMAddPackage(
+        NAME ulog_cpp
+        GITHUB_REPOSITORY PX4/ulog_cpp
+        GIT_TAG v1.0.1
+    )
+endif()
 
 # Suppress Clang warnings for ulog_cpp
 if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")

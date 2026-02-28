@@ -148,3 +148,4 @@ void LinkInterface::reportMavlinkV1Traffic()
         qgcApp()->showAppMessage(message);
     }
 }
+#include "moc_LinkInterface.cpp"

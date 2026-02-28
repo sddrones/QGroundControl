@@ -343,3 +343,4 @@ void QGCArchiveModel::_setErrorString(const QString &error)
     _errorString = error;
     emit errorStringChanged();
 }
+#include "moc_QGCArchiveModel.cpp"

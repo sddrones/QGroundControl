@@ -152,3 +152,4 @@ void GPSRtk::_sensorGpsUpdate(const sensor_gps_s &msg)
 {
     qCDebug(GPSRtkLog) << Q_FUNC_INFO << QStringLiteral("alt=%1, long=%2, lat=%3").arg(msg.altitude_msl_m).arg(msg.longitude_deg).arg(msg.latitude_deg);
 }
+#include "moc_GPSRtk.cpp"

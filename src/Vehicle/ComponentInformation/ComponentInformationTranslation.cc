@@ -329,3 +329,4 @@ QJsonValue ComponentInformationTranslation::translateTranslationItems(const QStr
     }
     return jsonData;
 }
+#include "moc_ComponentInformationTranslation.cpp"

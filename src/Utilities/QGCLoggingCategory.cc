@@ -193,3 +193,4 @@ void QGCLoggingCategoryItem::setEnabled(bool enabled)
         emit enabledChanged();
     }
 }
+#include "moc_QGCLoggingCategory.cpp"

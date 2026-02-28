@@ -5,3 +5,4 @@ APMLightsComponent::APMLightsComponent(Vehicle *vehicle, AutoPilotPlugin *autopi
 {
 
 }
+#include "moc_APMLightsComponent.cpp"

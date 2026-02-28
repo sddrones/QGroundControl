@@ -237,3 +237,4 @@ void SignalHandler::_termSignalHandler(int signum)
 }
 
 #endif // POSIX
+#include "moc_SignalHandler.cpp"

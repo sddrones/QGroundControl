@@ -965,3 +965,4 @@ void RemoteControlCalibrationController::_saveCalibrationValues()
     emit calibrationCompleted();
     _advanceState();
 }
+#include "moc_RemoteControlCalibrationController.cpp"

@@ -36,3 +36,4 @@ void VehicleVibrationFactGroup::handleMessage(Vehicle *vehicle, const mavlink_me
 
     _setTelemetryAvailable(true);
 }
+#include "moc_VehicleVibrationFactGroup.cpp"

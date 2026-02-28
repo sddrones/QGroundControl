@@ -53,3 +53,4 @@ void UdpIODevice::_readAvailableData()
         (void) readDatagram(_buffer.data() + oldSize, size);
     }
 }
+#include "moc_UdpIODevice.cpp"

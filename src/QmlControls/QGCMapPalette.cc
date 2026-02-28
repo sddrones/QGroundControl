@@ -16,3 +16,4 @@ void QGCMapPalette::setLightColors(bool lightColors)
         emit paletteChanged();
     }
 }
+#include "moc_QGCMapPalette.cpp"

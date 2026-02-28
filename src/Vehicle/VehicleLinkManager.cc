@@ -412,3 +412,4 @@ QStringList VehicleLinkManager::linkStatuses() const
 
     return rgStatuses;
 }
+#include "moc_VehicleLinkManager.cpp"

@@ -47,11 +47,22 @@ qt_add_resources(${CMAKE_PROJECT_NAME} firmaware_plugin_apm_resource
 
 #===========================================================================#
 
-CPMAddPackage(
-    NAME ArduPilotParams
-    GITHUB_REPOSITORY ArduPilot/ParameterRepository
-    GIT_TAG main
-)
+# Try to use local ArduPilotParams first, fallback to GitHub download
+set(ardupilot_params_local_path "${CMAKE_SOURCE_DIR}/external/ParameterRepository")
+if(EXISTS "${ardupilot_params_local_path}/Plane-4.0/apm.pdef.xml")
+    message(STATUS "Using local ArduPilotParams from ${ardupilot_params_local_path}")
+    CPMAddPackage(
+        NAME ArduPilotParams
+        SOURCE_DIR ${ardupilot_params_local_path}
+    )
+else()
+    message(STATUS "Downloading ArduPilotParams from GitHub...")
+    CPMAddPackage(
+        NAME ArduPilotParams
+        GITHUB_REPOSITORY ArduPilot/ParameterRepository
+        GIT_TAG main
+    )
+endif()
 
 set_source_files_properties("${ArduPilotParams_SOURCE_DIR}/Plane-4.0/apm.pdef.xml" PROPERTIES QT_RESOURCE_ALIAS "FirmwarePlugin/APM/APMParameterFactMetaData.Plane.4.0.xml")
 set_source_files_properties("${ArduPilotParams_SOURCE_DIR}/Plane-4.1/apm.pdef.xml" PROPERTIES QT_RESOURCE_ALIAS "FirmwarePlugin/APM/APMParameterFactMetaData.Plane.4.1.xml")

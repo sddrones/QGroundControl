@@ -718,3 +718,4 @@ void GimbalController::releaseGimbalControl()
         NAN, // Reserved
         _activeGimbal->deviceId()->rawValue().toUInt());
 }
+#include "moc_GimbalController.cpp"

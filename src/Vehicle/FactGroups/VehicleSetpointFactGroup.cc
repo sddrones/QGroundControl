@@ -48,3 +48,4 @@ void VehicleSetpointFactGroup::handleMessage(Vehicle *vehicle, const mavlink_mes
 
     _setTelemetryAvailable(true);
 }
+#include "moc_VehicleSetpointFactGroup.cpp"

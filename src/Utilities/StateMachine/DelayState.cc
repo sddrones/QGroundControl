@@ -19,3 +19,4 @@ DelayState::DelayState(QState* parentState, int delayMsecs)
             _delayTimer.stop();
         });
 }
+#include "moc_DelayState.cpp"

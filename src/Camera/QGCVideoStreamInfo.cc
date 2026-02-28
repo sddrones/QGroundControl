@@ -70,3 +70,4 @@ bool QGCVideoStreamInfo::update(const mavlink_video_stream_status_t &status)
 
     return changed;
 }
+#include "moc_QGCVideoStreamInfo.cpp"

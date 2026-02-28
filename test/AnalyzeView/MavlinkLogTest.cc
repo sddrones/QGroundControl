@@ -145,3 +145,4 @@ void MavlinkLogTest::_deleteTempLogFiles_test(void)
     QStringList logFiles(tmpDir.entryList(QStringList(QString("*.%1").arg(_logFileExtension)), QDir::Files));
     QCOMPARE(logFiles.count(), 0);
 }
+#include "moc_MavlinkLogTest.cpp"

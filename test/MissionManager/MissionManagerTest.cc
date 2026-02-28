@@ -345,3 +345,4 @@ void MissionManagerTest::_testErrorAckFailureStrings(void)
     }
 
 }
+#include "moc_MissionManagerTest.cpp"

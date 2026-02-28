@@ -220,3 +220,4 @@ void MissionCommandTree::_firmwareAndVehicleClassInfo(Vehicle *vehicle, QGCMAVLi
         vehicleClass = vtolMode;
     }
 }
+#include "moc_MissionCommandTree.cpp"

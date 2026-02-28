@@ -30,3 +30,4 @@ void RCChannelMonitorController::channelValuesChanged(QVector<int> pwmValues)
         emit channelValueChanged(channel, pwmValues[channel]);
     }
 }
+#include "moc_RCChannelMonitorController.cpp"

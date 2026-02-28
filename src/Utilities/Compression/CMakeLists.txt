@@ -43,20 +43,39 @@ if(WIN32)
     )
 endif()
 
-CPMAddPackage(
-    NAME zlib
-    GITHUB_REPOSITORY madler/zlib
-    VERSION 1.3.1.2
-    GIT_TAG v1.3.1.2
-    OPTIONS
-        "ZLIB_BUILD_TESTING OFF"
-        "ZLIB_BUILD_SHARED OFF"
-        "ZLIB_BUILD_STATIC ON"
-        "ZLIB_BUILD_MINIZIP OFF"
-        "ZLIB_INSTALL OFF"
-        "ZLIB_PREFIX OFF"
-        "${ZLIB_EXTRA_OPTIONS}"
-)
+# Try to use local zlib first, fallback to GitHub download
+set(zlib_local_path "${CMAKE_SOURCE_DIR}/external/zlib")
+if(EXISTS "${zlib_local_path}/CMakeLists.txt")
+    message(STATUS "Using local zlib from ${zlib_local_path}")
+    CPMAddPackage(
+        NAME zlib
+        SOURCE_DIR ${zlib_local_path}
+        OPTIONS
+            "ZLIB_BUILD_TESTING OFF"
+            "ZLIB_BUILD_SHARED OFF"
+            "ZLIB_BUILD_STATIC ON"
+            "ZLIB_BUILD_MINIZIP OFF"
+            "ZLIB_INSTALL OFF"
+            "ZLIB_PREFIX OFF"
+            "${ZLIB_EXTRA_OPTIONS}"
+    )
+else()
+    message(STATUS "Downloading zlib from GitHub...")
+    CPMAddPackage(
+        NAME zlib
+        GITHUB_REPOSITORY madler/zlib
+        VERSION 1.3.1.2
+        GIT_TAG v1.3.1.2
+        OPTIONS
+            "ZLIB_BUILD_TESTING OFF"
+            "ZLIB_BUILD_SHARED OFF"
+            "ZLIB_BUILD_STATIC ON"
+            "ZLIB_BUILD_MINIZIP OFF"
+            "ZLIB_INSTALL OFF"
+            "ZLIB_PREFIX OFF"
+            "${ZLIB_EXTRA_OPTIONS}"
+    )
+endif()
 
 target_link_libraries(${CMAKE_PROJECT_NAME} PRIVATE ZLIB::ZLIBSTATIC)
 
@@ -73,29 +92,57 @@ endif()
 # XZ (LZMA) Integration - liblzma from xz-utils
 # ============================================================================
 
-CPMAddPackage(
-    NAME xz
-    VERSION 5.8.2
-    GITHUB_REPOSITORY tukaani-project/xz
-    GIT_TAG v5.8.2
-    OPTIONS
-        "BUILD_TESTING OFF"
-        "BUILD_SHARED_LIBS OFF"
-        "XZ_TOOL_XZ OFF"
-        "XZ_TOOL_XZDEC OFF"
-        "XZ_TOOL_LZMADEC OFF"
-        "XZ_TOOL_LZMAINFO OFF"
-        "XZ_TOOL_SCRIPTS OFF"
-        "XZ_NLS OFF"
-        "XZ_THREADS no"
-        "XZ_SMALL ON"                    # Smaller code size (slightly slower)
-        "XZ_DOC OFF"
-        "XZ_DOXYGEN OFF"
-        "XZ_ENCODERS "                   # Decoder-only: disable all encoders
-        "XZ_MICROLZMA_ENCODER OFF"       # Not used by QGC
-        "XZ_MICROLZMA_DECODER OFF"       # Not used by QGC
-        "XZ_LZIP_DECODER OFF"            # Not used by QGC
-)
+# Try to use local xz first, fallback to GitHub download
+set(xz_local_path "${CMAKE_SOURCE_DIR}/external/xz")
+if(EXISTS "${xz_local_path}/CMakeLists.txt")
+    message(STATUS "Using local xz from ${xz_local_path}")
+    CPMAddPackage(
+        NAME xz
+        SOURCE_DIR ${xz_local_path}
+        OPTIONS
+            "BUILD_TESTING OFF"
+            "BUILD_SHARED_LIBS OFF"
+            "XZ_TOOL_XZ OFF"
+            "XZ_TOOL_XZDEC OFF"
+            "XZ_TOOL_LZMADEC OFF"
+            "XZ_TOOL_LZMAINFO OFF"
+            "XZ_TOOL_SCRIPTS OFF"
+            "XZ_NLS OFF"
+            "XZ_THREADS no"
+            "XZ_SMALL ON"                    # Smaller code size (slightly slower)
+            "XZ_DOC OFF"
+            "XZ_DOXYGEN OFF"
+            "XZ_ENCODERS "                   # Decoder-only: disable all encoders
+            "XZ_MICROLZMA_ENCODER OFF"       # Not used by QGC
+            "XZ_MICROLZMA_DECODER OFF"       # Not used by QGC
+            "XZ_LZIP_DECODER OFF"            # Not used by QGC
+    )
+else()
+    message(STATUS "Downloading xz from GitHub...")
+    CPMAddPackage(
+        NAME xz
+        VERSION 5.8.2
+        GITHUB_REPOSITORY tukaani-project/xz
+        GIT_TAG v5.8.2
+        OPTIONS
+            "BUILD_TESTING OFF"
+            "BUILD_SHARED_LIBS OFF"
+            "XZ_TOOL_XZ OFF"
+            "XZ_TOOL_XZDEC OFF"
+            "XZ_TOOL_LZMADEC OFF"
+            "XZ_TOOL_LZMAINFO OFF"
+            "XZ_TOOL_SCRIPTS OFF"
+            "XZ_NLS OFF"
+            "XZ_THREADS no"
+            "XZ_SMALL ON"                    # Smaller code size (slightly slower)
+            "XZ_DOC OFF"
+            "XZ_DOXYGEN OFF"
+            "XZ_ENCODERS "                   # Decoder-only: disable all encoders
+            "XZ_MICROLZMA_ENCODER OFF"       # Not used by QGC
+            "XZ_MICROLZMA_DECODER OFF"       # Not used by QGC
+            "XZ_LZIP_DECODER OFF"            # Not used by QGC
+    )
+endif()
 
 if(TARGET liblzma)
     # Help libarchive find our liblzma (prevent using system liblzma during cross-compile)
@@ -125,22 +172,43 @@ if(POLICY CMP0194)
     set(CMAKE_POLICY_DEFAULT_CMP0194 NEW CACHE STRING "" FORCE)
 endif()
 
-CPMAddPackage(
-    NAME zstd
-    VERSION 1.5.7
-    GITHUB_REPOSITORY facebook/zstd
-    GIT_TAG v1.5.7
-    SOURCE_SUBDIR build/cmake
-    OPTIONS
-        "ZSTD_BUILD_PROGRAMS OFF"
-        "ZSTD_BUILD_TESTS OFF"
-        "ZSTD_BUILD_CONTRIB OFF"
-        "ZSTD_BUILD_SHARED OFF"
-        "ZSTD_BUILD_STATIC ON"
-        "ZSTD_MULTITHREAD_SUPPORT OFF"
-        "ZSTD_BUILD_COMPRESSION OFF"     # Decoder-only: QGC only decompresses
-        "ZSTD_BUILD_DICTBUILDER OFF"     # Dictionary builder not needed
-)
+# Try to use local zstd first, fallback to GitHub download
+set(zstd_local_path "${CMAKE_SOURCE_DIR}/external/zstd")
+if(EXISTS "${zstd_local_path}/build/cmake")
+    message(STATUS "Using local zstd from ${zstd_local_path}")
+    CPMAddPackage(
+        NAME zstd
+        SOURCE_DIR ${zstd_local_path}
+        SOURCE_SUBDIR build/cmake
+        OPTIONS
+            "ZSTD_BUILD_PROGRAMS OFF"
+            "ZSTD_BUILD_TESTS OFF"
+            "ZSTD_BUILD_CONTRIB OFF"
+            "ZSTD_BUILD_SHARED OFF"
+            "ZSTD_BUILD_STATIC ON"
+            "ZSTD_MULTITHREAD_SUPPORT OFF"
+            "ZSTD_BUILD_COMPRESSION OFF"     # Decoder-only: QGC only decompresses
+            "ZSTD_BUILD_DICTBUILDER OFF"     # Dictionary builder not needed
+    )
+else()
+    message(STATUS "Downloading zstd from GitHub...")
+    CPMAddPackage(
+        NAME zstd
+        VERSION 1.5.7
+        GITHUB_REPOSITORY facebook/zstd
+        GIT_TAG v1.5.7
+        SOURCE_SUBDIR build/cmake
+        OPTIONS
+            "ZSTD_BUILD_PROGRAMS OFF"
+            "ZSTD_BUILD_TESTS OFF"
+            "ZSTD_BUILD_CONTRIB OFF"
+            "ZSTD_BUILD_SHARED OFF"
+            "ZSTD_BUILD_STATIC ON"
+            "ZSTD_MULTITHREAD_SUPPORT OFF"
+            "ZSTD_BUILD_COMPRESSION OFF"     # Decoder-only: QGC only decompresses
+            "ZSTD_BUILD_DICTBUILDER OFF"     # Dictionary builder not needed
+    )
+endif()
 
 if(TARGET libzstd_static)
     # Help libarchive find our ZSTD (prevent using system zstd during cross-compile)
@@ -251,48 +319,95 @@ else()
     set(_LIBARCHIVE_LZ4 "OFF")
 endif()
 
-CPMAddPackage(
-    NAME libarchive
-    VERSION 3.8.4
-    GITHUB_REPOSITORY libarchive/libarchive
-    GIT_TAG v3.8.4
-    OPTIONS
-        "ENABLE_WERROR OFF"
-        "ENABLE_TEST OFF"
-        "ENABLE_INSTALL OFF"
-        # Disable CLI tools
-        "ENABLE_TAR OFF"
-        "ENABLE_CPIO OFF"
-        "ENABLE_CAT OFF"
-        "ENABLE_UNZIP OFF"
-        # Disable unused features
-        "ENABLE_ACL OFF"
-        "ENABLE_XATTR OFF"
-        "ENABLE_ICONV OFF"
-        # Disable crypto (not needed for decompression)
-        "ENABLE_OPENSSL OFF"
-        "ENABLE_MBEDTLS OFF"
-        "ENABLE_NETTLE OFF"
-        "ENABLE_CNG OFF"
-        "ENABLE_LIBMD OFF"
-        "ENABLE_LIBB2 OFF"
-        # Disable XML/regex (not needed for decompression)
-        "ENABLE_LIBXML2 OFF"
-        "ENABLE_EXPAT OFF"
-        "ENABLE_PCREPOSIX OFF"
-        "ENABLE_PCRE2POSIX OFF"
-        # Skip PCREPOSIX block entirely (has bug: ENABLE_LIBGCC OFF causes fatal error)
-        "POSIX_REGEX_LIB LIBC"
-        # Disable unused compression formats
-        "ENABLE_LZO OFF"
-        "ENABLE_LIBGCC OFF"
-        # Enable required formats
-        "ENABLE_ZLIB ON"
-        "ENABLE_LZMA ON"
-        "ENABLE_ZSTD ON"
-        "ENABLE_BZip2 ${_LIBARCHIVE_BZIP2}"
-        "ENABLE_LZ4 ${_LIBARCHIVE_LZ4}"
-)
+# Try to use local libarchive first, fallback to GitHub download
+set(libarchive_local_path "${CMAKE_SOURCE_DIR}/external/libarchive")
+if(EXISTS "${libarchive_local_path}/CMakeLists.txt")
+    message(STATUS "Using local libarchive from ${libarchive_local_path}")
+    CPMAddPackage(
+        NAME libarchive
+        SOURCE_DIR ${libarchive_local_path}
+        OPTIONS
+            "ENABLE_WERROR OFF"
+            "ENABLE_TEST OFF"
+            "ENABLE_INSTALL OFF"
+            # Disable CLI tools
+            "ENABLE_TAR OFF"
+            "ENABLE_CPIO OFF"
+            "ENABLE_CAT OFF"
+            "ENABLE_UNZIP OFF"
+            # Disable unused features
+            "ENABLE_ACL OFF"
+            "ENABLE_XATTR OFF"
+            "ENABLE_ICONV OFF"
+            # Disable crypto (not needed for decompression)
+            "ENABLE_OPENSSL OFF"
+            "ENABLE_MBEDTLS OFF"
+            "ENABLE_NETTLE OFF"
+            "ENABLE_CNG OFF"
+            "ENABLE_LIBMD OFF"
+            "ENABLE_LIBB2 OFF"
+            # Disable XML/regex (not needed for decompression)
+            "ENABLE_LIBXML2 OFF"
+            "ENABLE_EXPAT OFF"
+            "ENABLE_PCREPOSIX OFF"
+            "ENABLE_PCRE2POSIX OFF"
+            # Skip PCREPOSIX block entirely (has bug: ENABLE_LIBGCC OFF causes fatal error)
+            "POSIX_REGEX_LIB LIBC"
+            # Disable unused compression formats
+            "ENABLE_LZO OFF"
+            "ENABLE_LIBGCC OFF"
+            # Enable required formats
+            "ENABLE_ZLIB ON"
+            "ENABLE_LZMA ON"
+            "ENABLE_ZSTD ON"
+            "ENABLE_BZip2 ${_LIBARCHIVE_BZIP2}"
+            "ENABLE_LZ4 ${_LIBARCHIVE_LZ4}"
+    )
+else()
+    message(STATUS "Downloading libarchive from GitHub...")
+    CPMAddPackage(
+        NAME libarchive
+        VERSION 3.8.4
+        GITHUB_REPOSITORY libarchive/libarchive
+        GIT_TAG v3.8.4
+        OPTIONS
+            "ENABLE_WERROR OFF"
+            "ENABLE_TEST OFF"
+            "ENABLE_INSTALL OFF"
+            # Disable CLI tools
+            "ENABLE_TAR OFF"
+            "ENABLE_CPIO OFF"
+            "ENABLE_CAT OFF"
+            "ENABLE_UNZIP OFF"
+            # Disable unused features
+            "ENABLE_ACL OFF"
+            "ENABLE_XATTR OFF"
+            "ENABLE_ICONV OFF"
+            # Disable crypto (not needed for decompression)
+            "ENABLE_OPENSSL OFF"
+            "ENABLE_MBEDTLS OFF"
+            "ENABLE_NETTLE OFF"
+            "ENABLE_CNG OFF"
+            "ENABLE_LIBMD OFF"
+            "ENABLE_LIBB2 OFF"
+            # Disable XML/regex (not needed for decompression)
+            "ENABLE_LIBXML2 OFF"
+            "ENABLE_EXPAT OFF"
+            "ENABLE_PCREPOSIX OFF"
+            "ENABLE_PCRE2POSIX OFF"
+            # Skip PCREPOSIX block entirely (has bug: ENABLE_LIBGCC OFF causes fatal error)
+            "POSIX_REGEX_LIB LIBC"
+            # Disable unused compression formats
+            "ENABLE_LZO OFF"
+            "ENABLE_LIBGCC OFF"
+            # Enable required formats
+            "ENABLE_ZLIB ON"
+            "ENABLE_LZMA ON"
+            "ENABLE_ZSTD ON"
+            "ENABLE_BZip2 ${_LIBARCHIVE_BZIP2}"
+            "ENABLE_LZ4 ${_LIBARCHIVE_LZ4}"
+    )
+endif()
 
 if(TARGET archive_static)
     target_link_libraries(${CMAKE_PROJECT_NAME} PRIVATE archive_static)

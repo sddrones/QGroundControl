@@ -53,3 +53,4 @@ void JoystickComponent::_activeJoystickChanged(Joystick *joystick)
         (void) connect(_activeJoystick->settings()->calibrated(), &Fact::rawValueChanged, this, &VehicleComponent::setupCompleteChanged);
     }
 }
+#include "moc_JoystickComponent.cpp"

@@ -236,3 +236,4 @@ void QGCMapPolylineTest::_testSelectVertex()
     _mapPolyline->removeVertex(0);
     QVERIFY(_mapPolyline->selectedVertex() == (_mapPolyline->count() - 1));
 }
+#include "moc_QGCMapPolylineTest.cpp"

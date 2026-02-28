@@ -221,3 +221,4 @@ void APMAutoPilotPlugin::_checkForBadCubeBlack(bool parametersReady)
     }
 }
 #endif
+#include "moc_APMAutoPilotPlugin.cpp"

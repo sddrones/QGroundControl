@@ -1210,3 +1210,4 @@ bool FTPManager::_parseURI(uint8_t fromCompId, const QString& uri, QString& pars
 
     return true;
 }
+#include "moc_FTPManager.cpp"

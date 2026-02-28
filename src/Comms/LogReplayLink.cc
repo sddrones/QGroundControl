@@ -505,3 +505,4 @@ void LogReplayLink::movePlayhead(qreal percentComplete)
 {
     (void) QMetaObject::invokeMethod(_worker, "movePlayhead", Qt::QueuedConnection, percentComplete);
 }
+#include "moc_LogReplayLink.cpp"

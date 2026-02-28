@@ -5,3 +5,4 @@ FactGroupWithId::FactGroupWithId(int updateRateMsecs, const QString &metaDataFil
 {
     _addFact(&_idFact);
 }
+#include "moc_FactGroupWithId.cpp"

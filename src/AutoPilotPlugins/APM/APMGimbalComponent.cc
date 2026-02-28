@@ -11,3 +11,4 @@ QUrl APMGimbalComponent::setupSource() const
 {
     return QUrl::fromUserInput(QStringLiteral("qrc:/qml/QGroundControl/AutoPilotPlugins/APM/APMGimbalComponent.qml"));
 }
+#include "moc_APMGimbalComponent.cpp"

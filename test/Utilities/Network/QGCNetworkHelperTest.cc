@@ -445,3 +445,4 @@ void QGCNetworkHelperTest::_testSslVersion()
     (void)version;
     QVERIFY(true);
 }
+#include "moc_QGCNetworkHelperTest.cpp"

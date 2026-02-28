@@ -62,3 +62,4 @@ QString QGCLogEntry::sizeStr() const
 {
     return qgcApp()->bigSizeToString(_logSize);
 }
+#include "moc_LogEntry.cpp"

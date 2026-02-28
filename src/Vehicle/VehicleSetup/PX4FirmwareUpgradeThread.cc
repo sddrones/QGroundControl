@@ -242,3 +242,4 @@ void PX4FirmwareUpgradeThreadController::flash(const FirmwareImage* image)
     _image = image;
     emit _flashOnThread();
 }
+#include "moc_PX4FirmwareUpgradeThread.cpp"

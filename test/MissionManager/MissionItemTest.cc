@@ -536,3 +536,4 @@ QJsonObject MissionItemTest::_createV3Json(bool allNaNs)
 
     return jsonObject;
 }
+#include "moc_MissionItemTest.cpp"

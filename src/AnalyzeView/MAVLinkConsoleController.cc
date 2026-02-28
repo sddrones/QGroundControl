@@ -332,3 +332,4 @@ QString MAVLinkConsoleController::CommandHistory::down(const QString &current)
 
     return QStringLiteral("");
 }
+#include "moc_MAVLinkConsoleController.cpp"

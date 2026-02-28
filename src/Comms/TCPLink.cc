@@ -339,3 +339,4 @@ bool TCPLink::isSecureConnection() const
 {
     return QGCNetworkHelper::isNetworkEthernet();
 }
+#include "moc_TCPLink.cpp"

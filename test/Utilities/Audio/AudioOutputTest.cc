@@ -24,3 +24,4 @@ void AudioOutputTest::_testSpokenReplacements()
     result = AudioOutput::_fixTextMessageForAudio(QStringLiteral("1001ms"));
     QCOMPARE(result, QStringLiteral("1 second and 1 millisecond"));
 }
+#include "moc_AudioOutputTest.cpp"

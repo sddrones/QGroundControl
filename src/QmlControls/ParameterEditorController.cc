@@ -561,3 +561,4 @@ void ParameterEditorController::setCurrentGroup(QObject* currentGroup)
         emit currentGroupChanged();
     }
 }
+#include "moc_ParameterEditorController.cpp"

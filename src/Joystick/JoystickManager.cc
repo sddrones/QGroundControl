@@ -241,3 +241,4 @@ void JoystickManager::setJoystickEnabledForVehicle(Vehicle *vehicle, bool enable
 
     _joystickManagerSettings->joystickEnabledVehiclesIds()->setRawValue(vehicleIds.join(","));
 }
+#include "moc_JoystickManager.cpp"

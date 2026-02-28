@@ -197,7 +197,10 @@ void _setGstEnvVars()
 #elif defined(Q_OS_WIN)
     const QString binDir = appDir;
     const QString libDir = QDir(binDir).filePath("../lib");
-    const QString pluginDir = QDir(libDir).filePath("gstreamer-1.0");
+    QString pluginDir = QDir(libDir).filePath("gstreamer-1.0");
+    if (!QFileInfo::exists(pluginDir)) {
+        pluginDir = QDir(binDir).filePath("gstreamer-1.0");
+    }
     const QString gioMod = QDir(libDir).filePath("gio/modules");
     const QString libexecDir = QDir(binDir).filePath("../libexec");
     const QString scanner = QDir(libexecDir).filePath("gstreamer-1.0/gst-plugin-scanner");

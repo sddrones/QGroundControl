@@ -13,3 +13,4 @@ void CompInfoActuators::setJson(const QString& metadataJsonFileName)
         vehicle->setActuatorsMetadata(compId, metadataJsonFileName);
     }
 }
+#include "moc_CompInfoActuators.cpp"

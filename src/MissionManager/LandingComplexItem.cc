@@ -834,3 +834,4 @@ void LandingComplexItem::setAltitudesAreRelative(bool altitudesAreRelative)
         emit altitudesAreRelativeChanged(_altitudesAreRelative);
     }
 }
+#include "moc_LandingComplexItem.cpp"

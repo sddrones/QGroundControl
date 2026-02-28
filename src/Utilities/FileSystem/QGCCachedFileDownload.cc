@@ -405,3 +405,4 @@ void QGCCachedFileDownload::_emitFinished(bool success,
     // Legacy signal for backward compatibility
     emit downloadComplete(_url.toString(), path, error);
 }
+#include "moc_QGCCachedFileDownload.cpp"

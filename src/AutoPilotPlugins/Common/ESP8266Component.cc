@@ -6,3 +6,4 @@ ESP8266Component::ESP8266Component(Vehicle *vehicle, AutoPilotPlugin *autopilot,
 {
 
 }
+#include "moc_ESP8266Component.cpp"

@@ -241,3 +241,4 @@ bool GeoTagWorker::_tagImages()
 
     return true;
 }
+#include "moc_GeoTagWorker.cpp"

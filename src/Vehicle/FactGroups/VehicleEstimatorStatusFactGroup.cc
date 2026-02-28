@@ -60,3 +60,4 @@ void VehicleEstimatorStatusFactGroup::handleMessage(Vehicle *vehicle, const mavl
 
     _setTelemetryAvailable(true);
 }
+#include "moc_VehicleEstimatorStatusFactGroup.cpp"

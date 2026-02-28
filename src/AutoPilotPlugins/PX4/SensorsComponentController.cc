@@ -510,3 +510,4 @@ void SensorsComponentController::resetFactoryParameters()
                              3,     // Reset factory parameters
                              -1);   // Don't do anything with mission storage
 }
+#include "moc_SensorsComponentController.cpp"

@@ -135,3 +135,4 @@ void ComplexMissionItem::_segmentTerrainCollisionChanged(bool terrainCollision)
     }
     emit terrainCollisionChanged(_cTerrainCollisionSegments != 0);
 }
+#include "moc_ComplexMissionItem.cpp"

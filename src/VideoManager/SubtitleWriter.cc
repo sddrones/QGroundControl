@@ -168,3 +168,4 @@ void SubtitleWriter::_captureTelemetry()
         stream << col;
     }
 }
+#include "moc_SubtitleWriter.cpp"

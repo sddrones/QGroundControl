@@ -278,3 +278,4 @@ QString RadioComponentController::_stickFunctionToParamName(RemoteControlCalibra
 
     return rgStickFunctionParams[function];
 }
+#include "moc_RadioComponentController.cpp"

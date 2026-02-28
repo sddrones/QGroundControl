@@ -6,3 +6,4 @@ TerrainFactGroup::TerrainFactGroup(QObject *parent)
     _addFact(&_blocksPendingFact);
     _addFact(&_blocksLoadedFact);
 }
+#include "moc_TerrainFactGroup.cpp"

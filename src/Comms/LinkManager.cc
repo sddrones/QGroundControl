@@ -1064,3 +1064,4 @@ bool LinkManager::_isSerialPortConnected()
 }
 
 #endif // QGC_NO_SERIAL_LINK
+#include "moc_LinkManager.cpp"

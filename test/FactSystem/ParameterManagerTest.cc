@@ -422,3 +422,4 @@ void ParameterManagerTest::_FTPChangeParam()
     QCOMPARE(arguments.at(0).toFloat(), 0.0f);
 }
 #endif
+#include "moc_ParameterManagerTest.cpp"

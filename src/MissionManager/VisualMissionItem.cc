@@ -229,3 +229,4 @@ void VisualMissionItem::_amslExitAltChanged(void)
 {
     emit amslExitAltChanged(amslExitAlt());
 }
+#include "moc_VisualMissionItem.cpp"

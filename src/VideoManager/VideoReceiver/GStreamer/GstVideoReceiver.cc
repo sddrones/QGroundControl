@@ -20,6 +20,29 @@
 
 QGC_LOGGING_CATEGORY(GstVideoReceiverLog, "Video.GstVideoReceiver")
 
+// Return first udpsrc in bin (by factory name); caller must unref. Used so probe is on real udpsrc for both parsebin and explicit UDP paths.
+static GstElement *findUdpsrcInBin(GstBin *bin)
+{
+    GstElement *udpsrc = nullptr;
+    GstIterator *it = gst_bin_iterate_elements(bin);
+    GValue val = G_VALUE_INIT;
+    while (gst_iterator_next(it, &val) == GST_ITERATOR_OK) {
+        GstElement *el = GST_ELEMENT(g_value_get_object(&val));
+        GstElementFactory *factory = gst_element_get_factory(el);
+        if (factory && strcmp(gst_plugin_feature_get_name(GST_PLUGIN_FEATURE(factory)), "udpsrc") == 0) {
+            udpsrc = GST_ELEMENT(gst_object_ref(el));
+            g_value_reset(&val);
+            gst_iterator_free(it);
+            g_value_unset(&val);
+            return udpsrc;
+        }
+        g_value_reset(&val);
+    }
+    g_value_unset(&val);
+    gst_iterator_free(it);
+    return udpsrc;
+}
+
 GstVideoReceiver::GstVideoReceiver(QObject *parent)
     : VideoReceiver(parent)
     , _worker(new GstVideoWorker(this))
@@ -85,6 +108,7 @@ void GstVideoReceiver::start(uint32_t timeout)
         }
 
         _lastSourceFrameTime = 0;
+        _streamStartTime = QDateTime::currentSecsSinceEpoch();
 
         _teeProbeId = gst_pad_add_probe(pad, GST_PAD_PROBE_TYPE_BUFFER, _teeProbe, this, nullptr);
         gst_clear_object(&pad);
@@ -93,6 +117,15 @@ void GstVideoReceiver::start(uint32_t timeout)
         if (!decoderQueue)  {
             qCCritical(GstVideoReceiverLog) << "gst_element_factory_make('queue') failed";
             break;
+        }
+        // In low-latency mode, minimize decoder queueing to keep latency close to a single frame
+        if (_buffer < 0) {
+            g_object_set(decoderQueue,
+                         "max-size-buffers", 1u,
+                         "max-size-time", (guint64)0,
+                         "max-size-bytes", 0u,
+                         "leaky", 2, // GST_QUEUE_LEAK_DOWNSTREAM
+                         nullptr);
         }
 
         _decoderValve = gst_element_factory_make("valve", nullptr);
@@ -137,7 +170,24 @@ void GstVideoReceiver::start(uint32_t timeout)
             break;
         }
 
-        gst_bin_add_many(GST_BIN(_pipeline), _source, _tee, decoderQueue, _decoderValve, recorderQueue, _recorderValve, nullptr);
+        _sourceQueue = gst_element_factory_make("queue", nullptr);
+        if (!_sourceQueue) {
+            qCCritical(GstVideoReceiverLog) << "gst_element_factory_make('queue') for source failed";
+            break;
+        }
+
+        _decoderCapsFilter = gst_element_factory_make("capsfilter", nullptr);
+        if (!_decoderCapsFilter) {
+            qCCritical(GstVideoReceiverLog) << "gst_element_factory_make('capsfilter') for decoder input failed";
+            break;
+        }
+        GstCaps *decoderInputCaps = gst_caps_from_string("video/x-h264,video/x-h265");
+        if (decoderInputCaps) {
+            g_object_set(_decoderCapsFilter, "caps", decoderInputCaps, nullptr);
+            gst_caps_unref(decoderInputCaps);
+        }
+
+        gst_bin_add_many(GST_BIN(_pipeline), _source, _sourceQueue, _tee, decoderQueue, _decoderValve, _decoderCapsFilter, recorderQueue, _recorderValve, nullptr);
 
         pipelineUp = true;
 
@@ -164,6 +214,19 @@ void GstVideoReceiver::start(uint32_t timeout)
             gst_clear_object(&srcPad);
         } else {
             (void) g_signal_connect(_source, "pad-added", G_CALLBACK(_onNewPad), this);
+        }
+
+        _udpsrcRecvCount.storeRelaxed(0);
+        if (_uri.contains(QStringLiteral("udp://"), Qt::CaseInsensitive) && GST_IS_BIN(_source)) {
+            GstElement *udpsrcEl = findUdpsrcInBin(GST_BIN(_source));
+            if (udpsrcEl) {
+                GstPad *udpPad = gst_element_get_static_pad(udpsrcEl, "src");
+                if (udpPad) {
+                    _udpsrcProbeId = gst_pad_add_probe(udpPad, GST_PAD_PROBE_TYPE_BUFFER, _udpsrcProbe, this, nullptr);
+                    gst_object_unref(udpPad);
+                }
+                gst_object_unref(udpsrcEl);
+            }
         }
 
         if (!gst_element_link_many(_tee, decoderQueue, _decoderValve, nullptr)) {
@@ -199,8 +262,10 @@ void GstVideoReceiver::start(uint32_t timeout)
             gst_clear_object(&_recorderValve);
             gst_clear_object(&recorderQueue);
             gst_clear_object(&_decoderValve);
+            gst_clear_object(&_decoderCapsFilter);
             gst_clear_object(&decoderQueue);
             gst_clear_object(&_tee);
+            _sourceQueue = nullptr;
             gst_clear_object(&_source);
         }
 
@@ -238,6 +303,18 @@ void GstVideoReceiver::stop()
             }
         }
         _teeProbeId = 0;
+    }
+    if (_udpsrcProbeId != 0 && _source && GST_IS_BIN(_source)) {
+        GstElement *udpsrcEl = findUdpsrcInBin(GST_BIN(_source));
+        if (udpsrcEl) {
+            GstPad *udpPad = gst_element_get_static_pad(udpsrcEl, "src");
+            if (udpPad) {
+                gst_pad_remove_probe(udpPad, _udpsrcProbeId);
+                gst_object_unref(udpPad);
+            }
+            gst_object_unref(udpsrcEl);
+        }
+        _udpsrcProbeId = 0;
     }
 
     if (_pipeline) {
@@ -294,10 +371,13 @@ void GstVideoReceiver::stop()
 
         _recorderValve = nullptr;
         _decoderValve = nullptr;
+        _decoderCapsFilter = nullptr;
         _tee = nullptr;
+        _sourceQueue = nullptr;
         _source = nullptr;
 
         _lastSourceFrameTime = 0;
+        _streamStartTime = 0;
 
         if (_streaming) {
             _streaming = false;
@@ -537,9 +617,20 @@ void GstVideoReceiver::_watchdog()
             _lastSourceFrameTime = now;
         }
 
+        if (_uri.contains(QStringLiteral("udp://"), Qt::CaseInsensitive) && _streamStartTime > 0) {
+            const qint64 age = now - _streamStartTime;
+            if (age == 5 || age == 10 || age == 15 || age == 20) {
+                const quint64 recv = _udpsrcRecvCount.loadRelaxed();
+                qCDebug(GstVideoReceiverLog) << "udpsrc received" << recv << "buffers in" << age << "s" << _uri;
+            }
+        }
+
+        // First 10s after start use 10s timeout so user can start ffmpeg after QGC
+        const uint32_t sourceTimeout = (_streamStartTime && (now - _streamStartTime) < 10) ? 10u : _timeout;
         qint64 elapsed = now - _lastSourceFrameTime;
-        if (elapsed > _timeout) {
-            qCDebug(GstVideoReceiverLog) << "Stream timeout, no frames for" << elapsed << _uri;
+        if (elapsed > static_cast<qint64>(sourceTimeout)) {
+            const quint64 recv = _udpsrcRecvCount.loadRelaxed();
+            qCDebug(GstVideoReceiverLog) << "Stream timeout, no frames for" << elapsed << _uri << ", udpsrc received" << recv << "buffers";
             _dispatchSignal([this]() { emit timeout(); });
             stop();
         }
@@ -652,9 +743,11 @@ GstElement *GstVideoReceiver::_makeSource(const QString &input)
                 break;
             }
 
+            // In low-latency mode use 0ms RTSP buffering to target <100ms end-to-end
+            const int rtspLatencyMs = (_buffer < 0) ? 0 : 25;
             g_object_set(source,
                          "location", input.toUtf8().constData(),
-                         "latency", 25,
+                         "latency", rtspLatencyMs,
                          nullptr);
         } else if (isTcpMPEGTS) {
             source = gst_element_factory_make("tcpclientsrc", "source");
@@ -681,15 +774,10 @@ GstElement *GstVideoReceiver::_makeSource(const QString &input)
                          "uri", uri.toUtf8().constData(),
                          nullptr);
 
+            // Use permissive RTP caps so ffmpeg/senders match (official gst-launch uses application/x-rtp only)
             GstCaps *caps = nullptr;
-            if (isUdp264) {
-                caps = gst_caps_from_string("application/x-rtp, media=(string)video, clock-rate=(int)90000, encoding-name=(string)H264");
-                if (!caps) {
-                    qCCritical(GstVideoReceiverLog) << "gst_caps_from_string() failed";
-                    break;
-                }
-            } else if (isUdp265) {
-                caps = gst_caps_from_string("application/x-rtp, media=(string)video, clock-rate=(int)90000, encoding-name=(string)H265");
+            if (isUdp264 || isUdp265) {
+                caps = gst_caps_from_string("application/x-rtp, media=(string)video");
                 if (!caps) {
                     qCCritical(GstVideoReceiverLog) << "gst_caps_from_string() failed";
                     break;
@@ -717,6 +805,7 @@ GstElement *GstVideoReceiver::_makeSource(const QString &input)
             break;
         }
 
+        // UDP: parsebin + sourceQueue (receives; explicit depay path gets 0 buffers on Windows).
         parser = gst_element_factory_make("parsebin", "parser");
         if (!parser) {
             qCCritical(GstVideoReceiverLog) << "gst_element_factory_make('parsebin') failed";
@@ -881,8 +970,15 @@ GstElement *GstVideoReceiver::_makeFileSink(const QString &videoFile, FILE_FORMA
 void GstVideoReceiver::_onNewSourcePad(GstPad *pad)
 {
     // FIXME: check for caps - if this is not video stream (and preferably - one of these which we have to support) then simply skip it
-    if (!gst_element_link(_source, _tee)) {
-        qCCritical(GstVideoReceiverLog) << "Unable to link source";
+    GstPad *queueSink = _sourceQueue ? gst_element_get_static_pad(_sourceQueue, "sink") : nullptr;
+    if (!queueSink || gst_pad_link(pad, queueSink) != GST_PAD_LINK_OK) {
+        qCCritical(GstVideoReceiverLog) << "Unable to link source to queue";
+        gst_clear_object(&queueSink);
+        return;
+    }
+    gst_object_unref(queueSink);
+    if (!gst_element_link(_sourceQueue, _tee)) {
+        qCCritical(GstVideoReceiverLog) << "Unable to link source queue to tee";
         return;
     }
 
@@ -952,12 +1048,76 @@ void GstVideoReceiver::_onNewDecoderPad(GstPad *pad)
 
     GST_DEBUG_BIN_TO_DOT_FILE(GST_BIN(_pipeline), GST_DEBUG_GRAPH_SHOW_ALL, "pipeline-with-new-decoder-pad");
 
-    // We should now know what codec decodebin3 selected.
-    _logDecodebin3SelectedCodec(_decoder);
+    if (GST_IS_BIN(_decoder)) {
+        _logDecodebin3SelectedCodec(_decoder);
+    }
 
     if (!_addVideoSink(pad)) {
         qCCritical(GstVideoReceiverLog) << "_addVideoSink() failed";
     }
+}
+
+bool GstVideoReceiver::_addDecoderUdpRtpH264(GstElement *src)
+{
+    GstElement *rtpjitterbuffer = gst_element_factory_make("rtpjitterbuffer", nullptr);
+    if (!rtpjitterbuffer) {
+        qCCritical(GstVideoReceiverLog) << "UDP RTP H264: gst_element_factory_make('rtpjitterbuffer') failed";
+        return false;
+    }
+    GstElement *rtph264depay = gst_element_factory_make("rtph264depay", nullptr);
+    if (!rtph264depay) {
+        qCCritical(GstVideoReceiverLog) << "UDP RTP H264: gst_element_factory_make('rtph264depay') failed";
+        gst_clear_object(&rtpjitterbuffer);
+        return false;
+    }
+    GstElement *h264parse = gst_element_factory_make("h264parse", nullptr);
+    if (!h264parse) {
+        qCCritical(GstVideoReceiverLog) << "UDP RTP H264: gst_element_factory_make('h264parse') failed";
+        gst_clear_object(&rtpjitterbuffer);
+        gst_clear_object(&rtph264depay);
+        return false;
+    }
+    GstElement *avdec_h264 = gst_element_factory_make("avdec_h264", nullptr);
+    if (!avdec_h264) {
+        qCCritical(GstVideoReceiverLog) << "UDP RTP H264: gst_element_factory_make('avdec_h264') failed";
+        gst_clear_object(&rtpjitterbuffer);
+        gst_clear_object(&rtph264depay);
+        gst_clear_object(&h264parse);
+        return false;
+    }
+    g_object_set(rtpjitterbuffer, "latency", 50, nullptr);
+
+    gst_bin_add_many(GST_BIN(_pipeline), rtpjitterbuffer, rtph264depay, h264parse, avdec_h264, nullptr);
+    (void) gst_element_sync_state_with_parent(rtpjitterbuffer);
+    (void) gst_element_sync_state_with_parent(rtph264depay);
+    (void) gst_element_sync_state_with_parent(h264parse);
+    (void) gst_element_sync_state_with_parent(avdec_h264);
+
+    if (!gst_element_link(src, rtpjitterbuffer)) {
+        qCCritical(GstVideoReceiverLog) << "UDP RTP H264: unable to link valve to rtpjitterbuffer";
+        return false;
+    }
+    if (!gst_element_link_many(rtpjitterbuffer, rtph264depay, h264parse, avdec_h264, nullptr)) {
+        qCCritical(GstVideoReceiverLog) << "UDP RTP H264: unable to link depay/parse/decoder";
+        return false;
+    }
+
+    _decoder = avdec_h264;
+    (void) gst_object_ref(_decoder);
+
+    GstPad *decoderSrcPad = gst_element_get_static_pad(_decoder, "src");
+    if (!decoderSrcPad) {
+        qCCritical(GstVideoReceiverLog) << "UDP RTP H264: avdec_h264 has no src pad";
+        return false;
+    }
+    bool ok = _addVideoSink(decoderSrcPad);
+    gst_object_unref(decoderSrcPad);
+    if (!ok) {
+        qCCritical(GstVideoReceiverLog) << "UDP RTP H264: _addVideoSink() failed";
+        return false;
+    }
+    qCDebug(GstVideoReceiverLog) << "UDP RTP H264 fixed chain linked" << _uri;
+    return true;
 }
 
 bool GstVideoReceiver::_addDecoder(GstElement *src)
@@ -977,6 +1137,11 @@ bool GstVideoReceiver::_addDecoder(GstElement *src)
 
     gst_clear_object(&srcpad);
 
+    if (_uri.contains(QStringLiteral("udp://"), Qt::CaseInsensitive)) {
+        gst_clear_caps(&caps);
+        return _addDecoderUdpRtpH264(src);
+    }
+
     _decoder = _makeDecoder();
     if (!_decoder) {
         qCCritical(GstVideoReceiverLog) << "_makeDecoder() failed";
@@ -993,7 +1158,15 @@ bool GstVideoReceiver::_addDecoder(GstElement *src)
 
     GST_DEBUG_BIN_TO_DOT_FILE(GST_BIN(_pipeline), GST_DEBUG_GRAPH_SHOW_ALL, "pipeline-with-decoder");
 
-    if (!gst_element_link(src, _decoder)) {
+    GstElement *decoderInput = src;
+    if (_decoderCapsFilter) {
+        if (!gst_element_link(src, _decoderCapsFilter)) {
+            qCCritical(GstVideoReceiverLog) << "Unable to link valve to decoder capsfilter";
+            return false;
+        }
+        decoderInput = _decoderCapsFilter;
+    }
+    if (!gst_element_link(decoderInput, _decoder)) {
         qCCritical(GstVideoReceiverLog) << "Unable to link decoder";
         return false;
     }
@@ -1030,12 +1203,37 @@ bool GstVideoReceiver::_addVideoSink(GstPad *pad)
 {
     GstCaps *caps = gst_pad_query_caps(pad, nullptr);
 
-    (void) gst_object_ref(_videoSink); // gst_bin_add() will steal one reference
-    (void) gst_bin_add(GST_BIN(_pipeline), _videoSink);
+    // videoconvert + capsfilter(I420): decoder output (e.g. NV12 from D3D11) -> format the GL sink accepts.
+    _videoConvert = gst_element_factory_make("videoconvert", nullptr);
+    if (!_videoConvert) {
+        qCCritical(GstVideoReceiverLog) << "gst_element_factory_make('videoconvert') failed";
+        gst_clear_caps(&caps);
+        return false;
+    }
 
-    if (!gst_element_link(_decoder, _videoSink)) {
+    _videoCapsFilter = gst_element_factory_make("capsfilter", nullptr);
+    if (!_videoCapsFilter) {
+        qCCritical(GstVideoReceiverLog) << "gst_element_factory_make('capsfilter') failed";
+        gst_clear_object(&_videoConvert);
+        gst_clear_caps(&caps);
+        return false;
+    }
+    GstCaps *rawCaps = gst_caps_from_string("video/x-raw,format=I420");
+    if (rawCaps) {
+        g_object_set(_videoCapsFilter, "caps", rawCaps, nullptr);
+        gst_caps_unref(rawCaps);
+    }
+
+    (void) gst_object_ref(_videoSink);
+    (void) gst_bin_add_many(GST_BIN(_pipeline), _videoConvert, _videoCapsFilter, _videoSink, nullptr);
+
+    if (!gst_element_link_many(_decoder, _videoConvert, _videoCapsFilter, _videoSink, nullptr)) {
         (void) gst_bin_remove(GST_BIN(_pipeline), _videoSink);
-        qCCritical(GstVideoReceiverLog) << "Unable to link video sink";
+        (void) gst_bin_remove(GST_BIN(_pipeline), _videoCapsFilter);
+        (void) gst_bin_remove(GST_BIN(_pipeline), _videoConvert);
+        gst_clear_object(&_videoCapsFilter);
+        gst_clear_object(&_videoConvert);
+        qCCritical(GstVideoReceiverLog) << "Unable to link decoder -> videoconvert -> capsfilter -> video sink";
         gst_clear_caps(&caps);
         return false;
     }
@@ -1184,6 +1382,25 @@ void GstVideoReceiver::_shutdownDecodingBranch()
     }
 
     gst_clear_object(&_videoSink);
+
+    if (_videoCapsFilter) {
+        GstObject *cfParent = gst_element_get_parent(_videoCapsFilter);
+        if (cfParent) {
+            (void) gst_bin_remove(GST_BIN(_pipeline), _videoCapsFilter);
+            (void) gst_element_set_state(_videoCapsFilter, GST_STATE_NULL);
+            gst_clear_object(&cfParent);
+        }
+        gst_clear_object(&_videoCapsFilter);
+    }
+    if (_videoConvert) {
+        GstObject *convertParent = gst_element_get_parent(_videoConvert);
+        if (convertParent) {
+            (void) gst_bin_remove(GST_BIN(_pipeline), _videoConvert);
+            (void) gst_element_set_state(_videoConvert, GST_STATE_NULL);
+            gst_clear_object(&convertParent);
+        }
+        gst_clear_object(&_videoConvert);
+    }
 
     _removingDecoder = false;
 
@@ -1388,6 +1605,16 @@ GstPadProbeReturn GstVideoReceiver::_teeProbe(GstPad *pad, GstPadProbeInfo *info
     return GST_PAD_PROBE_OK;
 }
 
+GstPadProbeReturn GstVideoReceiver::_udpsrcProbe(GstPad *pad, GstPadProbeInfo *info, gpointer user_data)
+{
+    Q_UNUSED(pad); Q_UNUSED(info)
+    if (user_data) {
+        GstVideoReceiver *pThis = static_cast<GstVideoReceiver*>(user_data);
+        pThis->_udpsrcRecvCount.fetchAndAddRelaxed(1);
+    }
+    return GST_PAD_PROBE_OK;
+}
+
 GstPadProbeReturn GstVideoReceiver::_videoSinkProbe(GstPad *pad, GstPadProbeInfo *info, gpointer user_data)
 {
     Q_UNUSED(pad); Q_UNUSED(info)
@@ -1518,3 +1745,4 @@ void GstVideoWorker::run()
         task();
     }
 }
+#include "moc_GstVideoReceiver.cpp"

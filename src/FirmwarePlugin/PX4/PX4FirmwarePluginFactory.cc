@@ -26,3 +26,4 @@ FirmwarePlugin* PX4FirmwarePluginFactory::firmwarePluginForAutopilot(MAV_AUTOPIL
     }
     return nullptr;
 }
+#include "moc_PX4FirmwarePluginFactory.cpp"

@@ -506,3 +506,4 @@ void QGCFileDownload::_startDecompression()
 
     _decompressionJob->decompressFile(_localPath, decompressedPath);
 }
+#include "moc_QGCFileDownload.cpp"

@@ -72,3 +72,4 @@ void SyslinkComponentController::resetDefaults() const
     _addr1->setRawValue(_addr1->rawDefaultValue());
     _addr2->setRawValue(_addr2->rawDefaultValue());
 }
+#include "moc_SyslinkComponentController.cpp"

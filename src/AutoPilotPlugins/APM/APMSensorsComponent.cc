@@ -80,3 +80,4 @@ bool APMSensorsComponent::accelSetupNeeded() const
 
     return (zeroCount == rgOffsets.count());
 }
+#include "moc_APMSensorsComponent.cpp"

@@ -148,3 +148,4 @@ void ComponentInformationCacheTest::_multi_test()
 
     _cleanup();
 }
+#include "moc_ComponentInformationCacheTest.cpp"

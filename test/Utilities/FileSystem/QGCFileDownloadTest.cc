@@ -563,3 +563,4 @@ void QGCFileDownloadTest::_testDownloadDecompressAndParse()
     // Cleanup
     QFile::remove(resultLocalFile);
 }
+#include "moc_QGCFileDownloadTest.cpp"

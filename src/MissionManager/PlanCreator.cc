@@ -10,3 +10,4 @@ PlanCreator::PlanCreator(PlanMasterController* planMasterController, QString nam
 {
 
 }
+#include "moc_PlanCreator.cpp"

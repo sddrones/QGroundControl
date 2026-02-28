@@ -139,3 +139,4 @@ QString LogReplayLinkController::_secondsToHMS(uint32_t seconds)
 
     return result;
 }
+#include "moc_LogReplayLinkController.cpp"

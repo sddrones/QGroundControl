@@ -1395,3 +1395,4 @@ QVariant APMFirmwarePlugin::expandedToolbarIndicatorSource(const Vehicle* vehicl
 
     return QVariant();
 }
+#include "moc_APMFirmwarePlugin.cpp"

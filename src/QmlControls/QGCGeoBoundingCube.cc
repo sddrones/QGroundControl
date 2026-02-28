@@ -126,3 +126,4 @@ QGCGeoBoundingCube::radius() const
         return 0.0;
     return pointNW.distanceTo(pointSE) / 2.0;
 }
+#include "moc_QGCGeoBoundingCube.cpp"

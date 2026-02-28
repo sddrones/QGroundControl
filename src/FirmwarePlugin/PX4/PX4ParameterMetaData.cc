@@ -553,3 +553,4 @@ void PX4ParameterMetaData::_outputFileWarning(const QString& metaDataFile, const
 {
     qWarning() << QStringLiteral("Internal Error: Parameter meta data file '%1'. %2. error: %3").arg(metaDataFile).arg(error1).arg(error2);
 }
+#include "moc_PX4ParameterMetaData.cpp"

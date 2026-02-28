@@ -51,3 +51,4 @@ void InitialConnectTest::_boardVendorProductId(void)
 
     LinkManager::instance()->disconnectAll();
 }
+#include "moc_InitialConnectTest.cpp"

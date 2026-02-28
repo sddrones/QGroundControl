@@ -27,3 +27,4 @@ void FollowMeTest::_testFollowMe()
 
     _disconnectMockLink();
 }
+#include "moc_FollowMeTest.cpp"

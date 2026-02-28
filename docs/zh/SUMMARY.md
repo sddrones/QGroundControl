@@ -88,6 +88,8 @@
 - [开发指南](qgc-dev-guide/index.md)
   - [从源码开始和构建](qgc-dev-guide/getting_started/index.md)
     - [使用容器构建](qgc-dev-guide/getting_started/container.md)
+  - [加快构建速度](qgc-dev-guide/build-faster.md)
+  - [提前发现构建风险：分析与检查](qgc-dev-guide/build-risk-and-analysis.md)
   - [导航源代码](qgc-dev-guide/navigating_source.md)
     - [类层次结构（Class Hierarchy）](qgc-dev-guide/classes/index.md)
   - [QGC 版本发布/分支 处理](qgc-dev-guide/release_branching_process.md)

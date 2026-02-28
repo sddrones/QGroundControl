@@ -66,3 +66,4 @@ DECLARE_SETTINGSFACT(NTRIPSettings, ntripPassword)
 DECLARE_SETTINGSFACT(NTRIPSettings, ntripMountpoint)
 DECLARE_SETTINGSFACT(NTRIPSettings, ntripWhitelist)
 DECLARE_SETTINGSFACT(NTRIPSettings, ntripUseSpartn)
+#include "moc_NTRIPSettings.cpp"

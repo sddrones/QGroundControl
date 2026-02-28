@@ -578,3 +578,4 @@ void CameraSection::_dirtyIfSpecified(void)
         setDirty(true);
     }
 }
+#include "moc_CameraSection.cpp"

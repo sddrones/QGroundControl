@@ -39,8 +39,12 @@ SettingsFact::SettingsFact(const QString &settingsGroup, FactMetaData *metaData,
         } else if (_visible) {
             QVariant typedValue;
             QString errorString;
-            (void) metaData->convertAndValidateRaw(settings.value(_name, rawDefaultValue), true /* conertOnly */, typedValue, errorString);
-            resolvedValue = typedValue;
+            if (metaData->convertAndValidateRaw(settings.value(_name, rawDefaultValue), true /* convertOnly */, typedValue, errorString)) {
+                resolvedValue = typedValue;
+            } else {
+                // Stored value invalid (e.g. empty string from old version); use JSON default
+                resolvedValue = rawDefaultValue;
+            }
         } else {
             // Setting is not visible, force to default value always
             // Note that we specifically do not save this back to QSettings such that a Settings Override file change is not a permanent change
@@ -49,6 +53,7 @@ SettingsFact::SettingsFact(const QString &settingsGroup, FactMetaData *metaData,
 
         QMutexLocker<QRecursiveMutex> locker(&_rawValueMutex);
         _rawValue = resolvedValue;
+        _rawValueIsNotSet = false;
     }
 
     (void) connect(this, &Fact::rawValueChanged, this, &SettingsFact::_rawValueChanged);
@@ -85,3 +90,4 @@ void SettingsFact::_rawValueChanged(const QVariant &value)
 
     settings.setValue(_name, value);
 }
+#include "moc_SettingsFact.cpp"

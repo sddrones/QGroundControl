@@ -91,3 +91,4 @@ void AirLinkManager::_parseAnswer(const QByteArray &ba)
 
     emit droneListChanged();
 }
+#include "moc_AirLinkManager.cpp"

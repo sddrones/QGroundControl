@@ -424,3 +424,4 @@ void TerrainTileManager::_processCarpetResults(const QList<double> &altitudes, i
         }
     }
 }
+#include "moc_TerrainTileManager.cpp"

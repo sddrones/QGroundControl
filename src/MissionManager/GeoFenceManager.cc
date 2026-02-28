@@ -186,3 +186,4 @@ bool GeoFenceManager::supported(void) const
 {
     return _vehicle->capabilityBits() & MAV_PROTOCOL_CAPABILITY_MISSION_FENCE;
 }
+#include "moc_GeoFenceManager.cpp"

@@ -54,3 +54,4 @@ StateMachine::StateFn StateMachine::currentState() const
 {
     return (_active ? rgStates()[_stateIndex] : nullptr);
 }
+#include "moc_StateMachine.cpp"

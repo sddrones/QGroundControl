@@ -370,3 +370,4 @@ bool TerrainProfile::_shouldAddMissingTerrainSegment(FlightPathSegment* segment)
 {
     return segment->amslTerrainHeights().count() == 0;
 }
+#include "moc_TerrainProfile.cpp"

@@ -132,3 +132,4 @@ void StructureScanComplexItemTest::_testItemCount(void)
     QCOMPARE(items.count() - 1, _structureScanItem->lastSequenceNumber());
 
 }
+#include "moc_StructureScanComplexItemTest.cpp"

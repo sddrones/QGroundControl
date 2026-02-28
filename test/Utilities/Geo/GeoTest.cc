@@ -417,3 +417,4 @@ void GeoTest::_interpolateAtDistance_test()
     const auto same = QGCGeo::interpolateAtDistance(m_origin, m_origin, 100.0);
     QCOMPARE(same, m_origin);
 }
+#include "moc_GeoTest.cpp"

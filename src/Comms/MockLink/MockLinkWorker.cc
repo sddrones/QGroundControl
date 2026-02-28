@@ -68,3 +68,4 @@ void MockLinkWorker::sendStatusTextMessages()
 {
     _mockLink->sendStatusTextMessages();
 }
+#include "moc_MockLinkWorker.cpp"

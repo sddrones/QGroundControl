@@ -133,3 +133,4 @@ void PowerComponentController::_handleVehicleTextMessage(int vehicleId, int /* c
         _warningMessages << text.right(text.length() - warningPrefix.length());
     }
 }
+#include "moc_PowerComponentController.cpp"

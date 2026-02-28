@@ -522,3 +522,4 @@ bool RequestMetaDataTypeStateMachine::_uriIsMAVLinkFTP(const QString& uri)
 {
     return uri.startsWith(QStringLiteral("%1://").arg(FTPManager::mavlinkFTPScheme), Qt::CaseInsensitive);
 }
+#include "moc_ComponentInformationManager.cpp"

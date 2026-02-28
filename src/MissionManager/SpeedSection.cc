@@ -146,3 +146,4 @@ void SpeedSection::_flightSpeedChanged(void)
         setDirty(true);
     }
 }
+#include "moc_SpeedSection.cpp"

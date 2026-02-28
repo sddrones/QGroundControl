@@ -716,3 +716,4 @@ void PlanMasterController::_handleExtractionFinished(bool success)
     QDir(_extractionOutputDir).removeRecursively();
     _extractionOutputDir.clear();
 }
+#include "moc_PlanMasterController.cpp"

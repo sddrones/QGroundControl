@@ -108,3 +108,4 @@ int EventHandler::getModeGroup(int32_t customMode)
     }
     return -1;
 }
+#include "moc_EventHandler.cpp"

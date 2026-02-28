@@ -379,3 +379,4 @@ void StatusTextHandler::_handleTextMessage(uint32_t newCount, MessageType messag
         emit messageTypeChanged();
     }
 }
+#include "moc_StatusTextHandler.cpp"

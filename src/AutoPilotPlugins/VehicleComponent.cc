@@ -59,3 +59,4 @@ void VehicleComponent::setupTriggerSignals()
         }
     }
 }
+#include "moc_VehicleComponent.cpp"

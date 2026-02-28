@@ -737,3 +737,4 @@ FirmwareUpgradeController::FirmwareVehicleType_t FirmwareUpgradeController::_man
         return DefaultVehicleFirmware;
     }
 }
+#include "moc_FirmwareUpgradeController.cpp"

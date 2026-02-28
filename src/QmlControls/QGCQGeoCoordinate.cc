@@ -26,3 +26,4 @@ void QGCQGeoCoordinate::setDirty(bool dirty)
         emit dirtyChanged(dirty);
     }
 }
+#include "moc_QGCQGeoCoordinate.cpp"

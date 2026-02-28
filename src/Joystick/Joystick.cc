@@ -1467,3 +1467,4 @@ void Joystick::stop()
         }
     }
 }
+#include "moc_Joystick.cpp"
