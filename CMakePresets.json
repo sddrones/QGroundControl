@@ -36,11 +36,12 @@
     {
       "name": "windows-msvc",
       "displayName": "Windows MSVC (Recommended)",
-      "generator": "Ninja",
-      "binaryDir": "${sourceDir}/output/Windows",
+      "generator": "Ninja Multi-Config",
+      "binaryDir": "${sourceDir}/output/Windows-MSVC",
+      "toolchainFile": "D:/Qt/6.10.2/msvc2022_64/lib/cmake/Qt6/qt.toolchain.cmake",
       "cacheVariables": {
-        "CMAKE_BUILD_TYPE": "Release",
-        "CMAKE_PREFIX_PATH": "D:/Qt/6.10.1/mingw_64"
+        "CMAKE_CONFIGURATION_TYPES": "Release;Debug",
+        "CMAKE_PREFIX_PATH": "D:/Qt/6.10.2/msvc2022_64"
       },
       "condition": {
         "type": "equals",

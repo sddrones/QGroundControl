@@ -88,9 +88,12 @@ elseif(MSVC)
     add_link_options("$<$<CONFIG:Release>:/LTCG:INCREMENTAL>")
     set(CMAKE_MSVC_DEBUG_INFORMATION_FORMAT "$<$<CONFIG:Debug>:Embedded>")
     set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>DLL")
-    
-    # Qt 6.10.1 requires C++17 and /Zc:__cplusplus for MSVC to correctly set __cplusplus macro
+
+    # Qt 6.7+ requires C++17 and /Zc:__cplusplus for MSVC to correctly set __cplusplus macro
     add_compile_options(/Zc:__cplusplus)
+    
+    # Force UTF-8 encoding to fix Chinese garbled text in Qt Creator output
+    add_compile_options(/utf-8)
 endif()
 
 # ----------------------------------------------------------------------------

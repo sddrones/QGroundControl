@@ -105,6 +105,8 @@ if(NOT DEFINED CMAKE_PREFIX_PATH OR CMAKE_PREFIX_PATH STREQUAL "")
     if(WIN32)
         # Common Windows Qt installation paths
         set(_qt_candidate_paths
+            "C:/Qt/6.10.2/msvc2022_64"
+            "D:/Qt/6.10.2/msvc2022_64"
             "C:/Qt/6.10.1/mingw_64"
             "D:/Qt/6.10.1/mingw_64"
             "$ENV{QTDIR}"
@@ -124,6 +126,8 @@ else()
         # Try auto-detection as fallback
         if(WIN32)
             set(_qt_candidate_paths
+                "C:/Qt/6.10.2/msvc2022_64"
+                "D:/Qt/6.10.2/msvc2022_64"
                 "C:/Qt/6.10.1/mingw_64"
                 "D:/Qt/6.10.1/mingw_64"
                 "$ENV{QTDIR}"

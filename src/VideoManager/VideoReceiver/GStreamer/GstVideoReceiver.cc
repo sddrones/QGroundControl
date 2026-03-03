@@ -442,6 +442,11 @@ void GstVideoReceiver::startDecoding(void *sink)
 
     _removingDecoder = false;
 
+    // IMPORTANT: Set valve drop=FALSE BEFORE adding decoder, otherwise decodebin3 receives no data
+    g_object_set(_decoderValve,
+                 "drop", FALSE,
+                 nullptr);
+
     if (!_streaming) {
         _dispatchSignal([this]() { emit onStartDecodingComplete(STATUS_OK); });
         return;
@@ -452,10 +457,6 @@ void GstVideoReceiver::startDecoding(void *sink)
         _dispatchSignal([this]() { emit onStartDecodingComplete(STATUS_FAIL); });
         return;
     }
-
-    g_object_set(_decoderValve,
-                 "drop", FALSE,
-                 nullptr);
 
     qCDebug(GstVideoReceiverLog) << "Decoding started" << _uri;
 
@@ -685,7 +686,33 @@ gboolean GstVideoReceiver::_filterParserCaps(GstElement *bin, GstPad *pad, GstEl
     GstCaps *sinkCaps = nullptr;
     GstCaps *filter = nullptr;
     GstStructure *structure = gst_caps_get_structure(srcCaps, 0);
-    if (gst_structure_has_name(structure, "video/x-h265")) {
+    const gchar *capsName = gst_structure_get_name(structure);
+
+    qCDebug(GstVideoReceiverLog) << "_filterParserCaps: received caps:" << capsName;
+
+    if (gst_structure_has_name(structure, "application/x-rtp")) {
+        // For RTP streams, force parsebin to use H264/H265 depayloader
+        // This is critical for UDP H.264 streams - without this, parsebin passes RTP packets through
+        filter = gst_caps_from_string("application/x-rtp");
+        if (gst_caps_can_intersect(srcCaps, filter)) {
+            // Check if it's H264 or H265 based on encoding-name or media
+            const gchar *media = gst_structure_get_string(structure, "media");
+            const gchar *encodingName = gst_structure_get_string(structure, "encoding-name");
+
+            if (media && strcmp(media, "video") == 0) {
+                if (encodingName && (strcmp(encodingName, "H264") == 0 || strcmp(encodingName, "H265") == 0)) {
+                    // Force video/x-h264 or video/x-h265 output
+                    if (encodingName && strcmp(encodingName, "H265") == 0) {
+                        sinkCaps = gst_caps_from_string("video/x-h265");
+                    } else {
+                        sinkCaps = gst_caps_from_string("video/x-h264");
+                    }
+                    qCDebug(GstVideoReceiverLog) << "_filterParserCaps: forcing H264/H265 for RTP stream";
+                }
+            }
+        }
+        gst_clear_caps(&filter);
+    } else if (gst_structure_has_name(structure, "video/x-h265")) {
         filter = gst_caps_from_string("video/x-h265");
         if (gst_caps_can_intersect(srcCaps, filter)) {
             sinkCaps = gst_caps_from_string("video/x-h265,stream-format=hvc1");
@@ -694,7 +721,8 @@ gboolean GstVideoReceiver::_filterParserCaps(GstElement *bin, GstPad *pad, GstEl
     } else if (gst_structure_has_name(structure, "video/x-h264")) {
         filter = gst_caps_from_string("video/x-h264");
         if (gst_caps_can_intersect(srcCaps, filter)) {
-            sinkCaps = gst_caps_from_string("video/x-h264,stream-format=avc");
+            // Use byte-stream format for UDP RTP H.264 (RTP depayloader outputs byte-stream, not avc)
+            sinkCaps = gst_caps_from_string("video/x-h264");
         }
         gst_clear_caps(&filter);
     }
@@ -774,10 +802,17 @@ GstElement *GstVideoReceiver::_makeSource(const QString &input)
                          "uri", uri.toUtf8().constData(),
                          nullptr);
 
-            // Use permissive RTP caps so ffmpeg/senders match (official gst-launch uses application/x-rtp only)
+            // Use RTP caps matching official QGC code before e3907f4
+            // FFmpeg sends H264 RTP with dynamic payload - need encoding-name for proper negotiation
             GstCaps *caps = nullptr;
-            if (isUdp264 || isUdp265) {
-                caps = gst_caps_from_string("application/x-rtp, media=(string)video");
+            if (isUdp264) {
+                caps = gst_caps_from_string("application/x-rtp, media=(string)video, clock-rate=(int)90000, encoding-name=(string)H264");
+                if (!caps) {
+                    qCCritical(GstVideoReceiverLog) << "gst_caps_from_string() failed";
+                    break;
+                }
+            } else if (isUdp265) {
+                caps = gst_caps_from_string("application/x-rtp, media=(string)video, clock-rate=(int)90000, encoding-name=(string)H265");
                 if (!caps) {
                     qCCritical(GstVideoReceiverLog) << "gst_caps_from_string() failed";
                     break;
@@ -995,14 +1030,15 @@ void GstVideoReceiver::_onNewSourcePad(GstPad *pad)
 
     GST_DEBUG_BIN_TO_DOT_FILE(GST_BIN(_pipeline), GST_DEBUG_GRAPH_SHOW_ALL, "pipeline-with-new-source-pad");
 
+    // IMPORTANT: Set valve drop=FALSE BEFORE adding decoder, otherwise decodebin3 receives no data
+    g_object_set(_decoderValve,
+                 "drop", FALSE,
+                 nullptr);
+
     if (!_addDecoder(_decoderValve)) {
         qCCritical(GstVideoReceiverLog) << "_addDecoder() failed";
         return;
     }
-
-    g_object_set(_decoderValve,
-                 "drop", FALSE,
-                 nullptr);
 
     qCDebug(GstVideoReceiverLog) << "Decoding started" << _uri;
 }
@@ -1059,46 +1095,37 @@ void GstVideoReceiver::_onNewDecoderPad(GstPad *pad)
 
 bool GstVideoReceiver::_addDecoderUdpRtpH264(GstElement *src)
 {
-    GstElement *rtpjitterbuffer = gst_element_factory_make("rtpjitterbuffer", nullptr);
-    if (!rtpjitterbuffer) {
-        qCCritical(GstVideoReceiverLog) << "UDP RTP H264: gst_element_factory_make('rtpjitterbuffer') failed";
-        return false;
-    }
-    GstElement *rtph264depay = gst_element_factory_make("rtph264depay", nullptr);
-    if (!rtph264depay) {
-        qCCritical(GstVideoReceiverLog) << "UDP RTP H264: gst_element_factory_make('rtph264depay') failed";
-        gst_clear_object(&rtpjitterbuffer);
-        return false;
-    }
+    // NOTE: parsebin in sourcebin already handles RTP depayloading (rtph264depay) upstream.
+    // By the time data reaches _decoderValve, it is already video/x-h264 (byte-stream).
+    // So we only need h264parse + avdec_h264 here.
+
     GstElement *h264parse = gst_element_factory_make("h264parse", nullptr);
     if (!h264parse) {
         qCCritical(GstVideoReceiverLog) << "UDP RTP H264: gst_element_factory_make('h264parse') failed";
-        gst_clear_object(&rtpjitterbuffer);
-        gst_clear_object(&rtph264depay);
         return false;
     }
+    // emit SPS/PPS before each IDR so avdec_h264 can always resync
+    g_object_set(h264parse,
+                 "config-interval", -1,
+                 nullptr);
+
     GstElement *avdec_h264 = gst_element_factory_make("avdec_h264", nullptr);
     if (!avdec_h264) {
         qCCritical(GstVideoReceiverLog) << "UDP RTP H264: gst_element_factory_make('avdec_h264') failed";
-        gst_clear_object(&rtpjitterbuffer);
-        gst_clear_object(&rtph264depay);
         gst_clear_object(&h264parse);
         return false;
     }
-    g_object_set(rtpjitterbuffer, "latency", 50, nullptr);
 
-    gst_bin_add_many(GST_BIN(_pipeline), rtpjitterbuffer, rtph264depay, h264parse, avdec_h264, nullptr);
-    (void) gst_element_sync_state_with_parent(rtpjitterbuffer);
-    (void) gst_element_sync_state_with_parent(rtph264depay);
+    gst_bin_add_many(GST_BIN(_pipeline), h264parse, avdec_h264, nullptr);
     (void) gst_element_sync_state_with_parent(h264parse);
     (void) gst_element_sync_state_with_parent(avdec_h264);
 
-    if (!gst_element_link(src, rtpjitterbuffer)) {
-        qCCritical(GstVideoReceiverLog) << "UDP RTP H264: unable to link valve to rtpjitterbuffer";
+    if (!gst_element_link(src, h264parse)) {
+        qCCritical(GstVideoReceiverLog) << "UDP RTP H264: unable to link valve to h264parse";
         return false;
     }
-    if (!gst_element_link_many(rtpjitterbuffer, rtph264depay, h264parse, avdec_h264, nullptr)) {
-        qCCritical(GstVideoReceiverLog) << "UDP RTP H264: unable to link depay/parse/decoder";
+    if (!gst_element_link(h264parse, avdec_h264)) {
+        qCCritical(GstVideoReceiverLog) << "UDP RTP H264: unable to link h264parse to avdec_h264";
         return false;
     }
 
@@ -1116,7 +1143,7 @@ bool GstVideoReceiver::_addDecoderUdpRtpH264(GstElement *src)
         qCCritical(GstVideoReceiverLog) << "UDP RTP H264: _addVideoSink() failed";
         return false;
     }
-    qCDebug(GstVideoReceiverLog) << "UDP RTP H264 fixed chain linked" << _uri;
+    qCDebug(GstVideoReceiverLog) << "UDP RTP H264 fixed chain linked (h264parse+avdec_h264)" << _uri;
     return true;
 }
 
@@ -1139,6 +1166,7 @@ bool GstVideoReceiver::_addDecoder(GstElement *src)
 
     if (_uri.contains(QStringLiteral("udp://"), Qt::CaseInsensitive)) {
         gst_clear_caps(&caps);
+        // For UDP streams, use fixed H264 decode chain: rtpjitterbuffer -> rtph264depay -> h264parse -> avdec_h264
         return _addDecoderUdpRtpH264(src);
     }
 
@@ -1159,7 +1187,10 @@ bool GstVideoReceiver::_addDecoder(GstElement *src)
     GST_DEBUG_BIN_TO_DOT_FILE(GST_BIN(_pipeline), GST_DEBUG_GRAPH_SHOW_ALL, "pipeline-with-decoder");
 
     GstElement *decoderInput = src;
-    if (_decoderCapsFilter) {
+    // For UDP streams, parsebin has already depayloaded the RTP stream into raw video/x-h264.
+    // Skip the decoder capsfilter to let decodebin3 negotiate freely with the upstream caps.
+    const bool skipCapsFilter = _uri.contains(QStringLiteral("udp://"), Qt::CaseInsensitive);
+    if (!skipCapsFilter && _decoderCapsFilter) {
         if (!gst_element_link(src, _decoderCapsFilter)) {
             qCCritical(GstVideoReceiverLog) << "Unable to link valve to decoder capsfilter";
             return false;
@@ -1169,6 +1200,21 @@ bool GstVideoReceiver::_addDecoder(GstElement *src)
     if (!gst_element_link(decoderInput, _decoder)) {
         qCCritical(GstVideoReceiverLog) << "Unable to link decoder";
         return false;
+    }
+
+    qCDebug(GstVideoReceiverLog) << "_addDecoder: linked decoderInput -> decodebin3, checking for src pads" << _uri;
+
+    // Debug: Check valve's src pad caps
+    GstPad *valveSrcPad = gst_element_get_static_pad(src, "src");
+    if (valveSrcPad) {
+        GstCaps *valveCaps = gst_pad_query_caps(valveSrcPad, nullptr);
+        if (valveCaps) {
+            gchar *capsStr = gst_caps_to_string(valveCaps);
+            qCDebug(GstVideoReceiverLog) << "_addDecoder: valve src pad caps:" << (capsStr ? capsStr : "null") << _uri;
+            g_free(capsStr);
+            gst_caps_unref(valveCaps);
+        }
+        gst_object_unref(valveSrcPad);
     }
 
     GstPad *srcPad = nullptr;
@@ -1190,8 +1236,10 @@ bool GstVideoReceiver::_addDecoder(GstElement *src)
     gst_iterator_free(it);
 
     if (srcPad) {
+        qCDebug(GstVideoReceiverLog) << "_addDecoder: decoder already has src pad, calling _onNewDecoderPad directly" << _uri;
         _onNewDecoderPad(srcPad);
     } else {
+        qCDebug(GstVideoReceiverLog) << "_addDecoder: waiting for decoder pad-added signal" << _uri;
         (void) g_signal_connect(_decoder, "pad-added", G_CALLBACK(_onNewPad), this);
     }
 
@@ -1226,14 +1274,31 @@ bool GstVideoReceiver::_addVideoSink(GstPad *pad)
 
     (void) gst_object_ref(_videoSink);
     (void) gst_bin_add_many(GST_BIN(_pipeline), _videoConvert, _videoCapsFilter, _videoSink, nullptr);
+    (void) gst_element_sync_state_with_parent(_videoConvert);
+    (void) gst_element_sync_state_with_parent(_videoCapsFilter);
 
-    if (!gst_element_link_many(_decoder, _videoConvert, _videoCapsFilter, _videoSink, nullptr)) {
+    // Link using the pad directly (works for both static pads from avdec_h264 and dynamic pads from decodebin3)
+    GstPad *videoConvertSink = gst_element_get_static_pad(_videoConvert, "sink");
+    if (!videoConvertSink || gst_pad_link(pad, videoConvertSink) != GST_PAD_LINK_OK) {
+        gst_clear_object(&videoConvertSink);
         (void) gst_bin_remove(GST_BIN(_pipeline), _videoSink);
         (void) gst_bin_remove(GST_BIN(_pipeline), _videoCapsFilter);
         (void) gst_bin_remove(GST_BIN(_pipeline), _videoConvert);
         gst_clear_object(&_videoCapsFilter);
         gst_clear_object(&_videoConvert);
-        qCCritical(GstVideoReceiverLog) << "Unable to link decoder -> videoconvert -> capsfilter -> video sink";
+        qCCritical(GstVideoReceiverLog) << "Unable to link decoder pad to videoconvert";
+        gst_clear_caps(&caps);
+        return false;
+    }
+    gst_object_unref(videoConvertSink);
+
+    if (!gst_element_link_many(_videoConvert, _videoCapsFilter, _videoSink, nullptr)) {
+        (void) gst_bin_remove(GST_BIN(_pipeline), _videoSink);
+        (void) gst_bin_remove(GST_BIN(_pipeline), _videoCapsFilter);
+        (void) gst_bin_remove(GST_BIN(_pipeline), _videoConvert);
+        gst_clear_object(&_videoCapsFilter);
+        gst_clear_object(&_videoConvert);
+        qCCritical(GstVideoReceiverLog) << "Unable to link videoconvert -> capsfilter -> video sink";
         gst_clear_caps(&caps);
         return false;
     }
@@ -1518,6 +1583,8 @@ gboolean GstVideoReceiver::_onBusMessage(GstBus * /* bus */, GstMessage *msg, gp
 void GstVideoReceiver::_onNewPad(GstElement *element, GstPad *pad, gpointer data)
 {
     GstVideoReceiver *self = static_cast<GstVideoReceiver*>(data);
+
+    qCDebug(GstVideoReceiverLog) << "_onNewPad triggered" << self->_uri;
 
     if (element == self->_source) {
         self->_onNewSourcePad(pad);
