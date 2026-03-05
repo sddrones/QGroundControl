@@ -339,7 +339,11 @@ void _logDecoderRanks()
 
 void _lowerSoftwareDecoderRanks(GstRegistry *registry)
 {
-    static constexpr uint16_t NewRank  = GST_RANK_NONE;
+    // Set software decoders to GST_RANK_MARGINAL (1) instead of GST_RANK_NONE (0).
+    // This keeps them as a fallback when no hardware decoder is available on the current GPU,
+    // preventing not-negotiated errors when hardware decoders are prioritised but fail to
+    // instantiate (e.g. no NVIDIA GPU for nvh264dec, no Intel GPU for qsvh264dec).
+    static constexpr uint16_t NewRank = GST_RANK_MARGINAL;
     if (!registry) {
         qCCritical(GStreamerLog) << "Invalid registry!";
         return;

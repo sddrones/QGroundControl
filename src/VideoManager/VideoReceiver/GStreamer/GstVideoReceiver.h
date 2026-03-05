@@ -43,6 +43,7 @@ private:
 /*===========================================================================*/
 
 typedef struct _GstElement GstElement;
+typedef struct _GstBin GstBin;
 
 class GstVideoReceiver : public VideoReceiver
 {
@@ -82,7 +83,7 @@ private:
     /// -Unlink the branch from the src pad
     /// -Send an EOS event at the beginning of that branch
     bool _unlinkBranch(GstElement *from);
-    void _shutdownDecodingBranch();
+    void _shutdownDecodingBranch(bool pipelineAlreadyNull = false);
     void _shutdownRecordingBranch();
     void _logDecodebin3SelectedCodec(GstElement *decodebin3);
 
@@ -95,6 +96,8 @@ private:
     static void _linkPad(GstElement *element, GstPad *pad, gpointer data);
     static gboolean _padProbe(GstElement *element, GstPad *pad, gpointer user_data);
     static gboolean _filterParserCaps(GstElement *bin, GstPad *pad, GstElement *element, GstQuery *query, gpointer data);
+    /// Low-latency mode: intercept elements added inside parsebin and set rtpjitterbuffer latency=0
+    static void _onParserDeepElementAdded(GstBin *bin, GstBin *sub_bin, GstElement *element, gpointer data);
     static GstPadProbeReturn _teeProbe(GstPad *pad, GstPadProbeInfo *info, gpointer user_data);
     static GstPadProbeReturn _udpsrcProbe(GstPad *pad, GstPadProbeInfo *info, gpointer user_data);
     static GstPadProbeReturn _videoSinkProbe(GstPad *pad, GstPadProbeInfo *info, gpointer user_data);
@@ -104,6 +107,7 @@ private:
     GstElement *_decoder = nullptr;
     GstElement *_decoderCapsFilter = nullptr;  // valve -> capsfilter(H264/H265) -> decodebin3, helps Windows negotiate
     GstElement *_decoderValve = nullptr;
+    GstElement *_d3d11Download = nullptr;      // d3d11h264dec -> d3d11download -> capsfilter(NV12) -> sink (D3D11 path only)
     GstElement *_videoConvert = nullptr;   // decoder -> videoconvert -> capsfilter -> sink
     GstElement *_videoCapsFilter = nullptr; // force I420 for qml6glsink (avoids not-negotiated on Windows)
     GstElement *_fileSink = nullptr;
