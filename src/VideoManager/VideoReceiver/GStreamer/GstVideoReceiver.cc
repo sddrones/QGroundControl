@@ -1125,8 +1125,9 @@ bool GstVideoReceiver::_addDecoderUdpRtpH264(GstElement *src)
 {
     // NOTE: parsebin in sourcebin already handles RTP depayloading (rtph264depay) upstream.
     // By the time data reaches _decoderValve, it is already video/x-h264 (byte-stream).
-    // Use h264parse + decodebin3 so that the decoder selection (HW/SW) is governed by
-    // the GStreamer rank priorities set via ForceVideoDecoder settings.
+    // For UDP streams we force software decode (avdec_h264). This avoids D3D11 memory output and
+    // prevents the GPU→CPU→GPU round-trip (d3d11download + qml6glsink) which can be slower than
+    // pure software decode for typical 720p/1080p low-latency streams.
 
     GstElement *h264parse = gst_element_factory_make("h264parse", nullptr);
     if (!h264parse) {
@@ -1138,292 +1139,33 @@ bool GstVideoReceiver::_addDecoderUdpRtpH264(GstElement *src)
                  "config-interval", -1,
                  nullptr);
 
-    // Select decoder: try hardware decoders by priority, fall back to decodebin3 (which uses avdec_h264).
-    //
-    // WHY NOT decodebin3 for hardware selection:
-    //   decodebin3 makes its decoder selection at pipeline startup time based on h264parse's static pad
-    //   template caps (stream-format + alignment only, NO profile). Hardware decoders like d3d11h264dec
-    //   require profile in the caps. decodebin3 cannot select them at link time.
-    //
-    // WHY capsfilter between h264parse and hardware decoder:
-    //   gst_element_link does a static pad template intersection at link time (before any data flows).
-    //   h264parse src template: video/x-h264, stream-format={avc,avc3,byte-stream}, alignment={au,nal}
-    //   d3d11h264dec sink template: video/x-h264, stream-format={avc,avc3,byte-stream}, alignment=au,
-    //                               profile={high,main,constrained-baseline,baseline,...}
-    //   Because h264parse template has no profile field but d3d11h264dec requires one of a fixed set,
-    //   the intersection is empty → link is marked as negotiation-failed → not-negotiated at startup.
-    //   Solution: insert an explicit capsfilter with profile=high,alignment=au,stream-format=byte-stream
-    //   to bridge the two templates. The capsfilter satisfies d3d11h264dec's requirement at link time.
-    //   When h264parse parses the first SPS it emits updated caps with the real profile/width/height;
-    //   if the actual profile differs from "high", d3d11h264dec will re-negotiate automatically.
-    //
-    // WHY buffer-probe for src pad connection:
-    //   d3d11h264dec has a static (Always) src pad whose caps are ANY until the first frame is decoded.
-    //   _addVideoSink() must be called only after caps are concrete, or not-negotiated occurs downstream.
-    //   A one-shot GST_PAD_PROBE_TYPE_BUFFER probe fires only after the first decoded output buffer,
-    //   guaranteeing the src pad caps are fully resolved at that point.
-
-    // Try hardware decoders in priority order.
-    // After creating each element, attempt to transition it to GST_STATE_READY.
-    // Some hardware decoders (e.g. d3d11h264dec) can be created successfully by the factory but
-    // fail to initialise at READY state (missing DirectX device, driver issues, etc.).
-    // If state change fails, discard that element and try the next one.
-    static const char* const kHwDecoders[] = {"d3d11h264dec", "nvh264dec", "qsvh264dec", nullptr};
-    GstElement *decoder = nullptr;
-    const char *chosenDecoder = nullptr;
-    for (int i = 0; kHwDecoders[i] != nullptr; ++i) {
-        GstElement *candidate = gst_element_factory_make(kHwDecoders[i], nullptr);
-        if (!candidate) {
-            continue;
-        }
-        // Probe: try to bring the element to READY state in isolation (no bin)
-        GstStateChangeReturn ret = gst_element_set_state(candidate, GST_STATE_READY);
-        if (ret == GST_STATE_CHANGE_FAILURE) {
-            qCDebug(GstVideoReceiverLog) << "UDP RTP H264: hardware decoder" << kHwDecoders[i]
-                                         << "failed to reach READY state, skipping";
-            gst_element_set_state(candidate, GST_STATE_NULL);
-            gst_object_unref(candidate);
-            continue;
-        }
-        // Bring back to NULL before adding to pipeline
-        gst_element_set_state(candidate, GST_STATE_NULL);
-        decoder = candidate;
-        chosenDecoder = kHwDecoders[i];
-        qCDebug(GstVideoReceiverLog) << "UDP RTP H264: using hardware decoder:" << chosenDecoder;
-        break;
-    }
-    // Fall back to decodebin3 (uses avdec_h264 as SW fallback)
+    GstElement *decoder = gst_element_factory_make("avdec_h264", nullptr);
     if (!decoder) {
-        decoder = gst_element_factory_make("decodebin3", nullptr);
-        chosenDecoder = "decodebin3";
-        qCDebug(GstVideoReceiverLog) << "UDP RTP H264: no hardware decoder available, falling back to decodebin3";
-    }
-    if (!decoder) {
-        qCCritical(GstVideoReceiverLog) << "UDP RTP H264: all decoder factory_make calls failed";
+        qCCritical(GstVideoReceiverLog) << "UDP RTP H264: avdec_h264 factory_make failed";
         gst_clear_object(&h264parse);
         return false;
     }
 
-    const bool isDecodebin3 = (g_strcmp0(chosenDecoder, "decodebin3") == 0);
+    gst_bin_add_many(GST_BIN(_pipeline), h264parse, decoder, nullptr);
+    (void) gst_element_sync_state_with_parent(h264parse);
+    (void) gst_element_sync_state_with_parent(decoder);
 
-    // Remove invalid property set (GstH264Parse in GStreamer 1.24 has no 'output-format' property).
-    // h264parse output format is determined entirely by downstream caps negotiation.
-
-    if (isDecodebin3) {
-        // ── decodebin3 path ──────────────────────────────────────────────────────────────────────
-        // decodebin3 handles all negotiation internally and exposes its src pad via pad-added signal.
-        gst_bin_add_many(GST_BIN(_pipeline), h264parse, decoder, nullptr);
-        (void) gst_element_sync_state_with_parent(h264parse);
-        (void) gst_element_sync_state_with_parent(decoder);
-
-        if (!gst_element_link(src, h264parse) || !gst_element_link(h264parse, decoder)) {
-            qCCritical(GstVideoReceiverLog) << "UDP RTP H264: unable to link chain for decodebin3";
-            return false;
-        }
-        _decoder = decoder;
-        (void) gst_object_ref(_decoder);
-        (void) g_signal_connect(_decoder, "pad-added", G_CALLBACK(_onNewPad), this);
-        qCDebug(GstVideoReceiverLog) << "UDP RTP H264 chain linked (h264parse+decodebin3), waiting for pad-added" << _uri;
-
-    } else {
-        // ── Hardware decoder path ─────────────────────────────────────────────────────────────────
-        //
-        // WHY deferred connection via h264parse src BUFFER probe:
-        //   d3d11h264dec (and other HW decoders) base class GstH264Decoder calls
-        //   gst_video_decoder_negotiate() during its NULL→PAUSED→PLAYING state change.
-        //   This function performs upstream caps negotiation requiring a complete set of caps:
-        //     profile, width, height (in addition to stream-format and alignment).
-        //   h264parse only learns these values after parsing the first SPS NAL unit from the
-        //   bitstream. Before receiving any data, h264parse src pad caps contain only:
-        //     video/x-h264, stream-format={avc,avc3,byte-stream}, alignment={au,nal}
-        //   (no profile, no width, no height). If d3d11h264dec is added to the pipeline and
-        //   sync_state_with_parent is called at this point, the negotiation fails immediately →
-        //   not-negotiated before any frame is decoded, regardless of whether gst_element_link or
-        //   gst_pad_link is used to connect the two elements.
-        //
-        // Solution: add ONLY h264parse to the pipeline now. Install a one-shot BUFFER probe on
-        //   h264parse's src pad. When the first buffer flows through (h264parse has parsed the SPS
-        //   and src pad caps are now fully qualified with profile/width/height), the probe callback:
-        //     1. Adds decoder to the pipeline.
-        //     2. Sets its state to NULL first (clean slate).
-        //     3. Calls gst_pad_link to connect h264parse src → decoder sink.
-        //     4. Calls gst_element_sync_state_with_parent — now upstream caps query returns
-        //        complete caps → negotiation succeeds.
-        //     5. Installs a one-shot BUFFER probe on decoder src pad to connect videoSink after
-        //        the first decoded output frame (decoder src caps also need to be concrete).
-        //
-        // This deferred approach guarantees that by the time the HW decoder is connected and
-        // activated, all required caps fields are already known.
-
-        // Add only h264parse to the pipeline; decoder will be added later in the probe callback.
-        gst_bin_add(GST_BIN(_pipeline), h264parse);
-        (void) gst_element_sync_state_with_parent(h264parse);
-
-        if (!gst_element_link(src, h264parse)) {
-            qCCritical(GstVideoReceiverLog) << "UDP RTP H264: unable to link valve to h264parse";
-            return false;
-        }
-
-        // Keep a ref on decoder so it survives until the probe fires.
-        // factory_make returns a floating ref; sink it first so the member pointer
-        // holds a plain strong reference, then take an extra ref for pctx.
-        _decoder = decoder;
-        gst_object_ref_sink(_decoder);  // floating → strong (ref_count stays at 1)
-        (void) gst_object_ref(_decoder); // +1 for member ownership → ref_count = 2
-
-        GstPad *parseSrcPad = gst_element_get_static_pad(h264parse, "src");
-        if (!parseSrcPad) {
-            qCCritical(GstVideoReceiverLog) << "UDP RTP H264: failed to get h264parse src pad";
-            return false;
-        }
-
-        struct ParseProbeCtx {
-            GstVideoReceiver *self;
-            GstElement       *decoder;  // strong ref
-            GstPad           *parseSrc; // strong ref, released after linking
-        };
-        auto *pctx = new ParseProbeCtx{this, GST_ELEMENT(gst_object_ref(decoder)), parseSrcPad};
-        // parseSrcPad ref transferred to pctx; do NOT unref here
-
-        (void) gst_pad_add_probe(parseSrcPad,
-            static_cast<GstPadProbeType>(GST_PAD_PROBE_TYPE_BUFFER),
-            [](GstPad *pad, GstPadProbeInfo * /*info*/, gpointer user_data) -> GstPadProbeReturn {
-                auto *pc = static_cast<ParseProbeCtx*>(user_data);
-                GstVideoReceiver *self = pc->self;
-
-                // ── Step 0: profile compatibility check ───────────────────────────────────────────
-                // h264parse has now parsed the SPS NAL. Read the actual profile from pad current caps.
-                // Hardware decoders like d3d11h264dec only support a fixed set of H.264 profiles
-                // (High, Main, Baseline, etc.). Extended profiles such as High 4:2:2 or High 4:4:4
-                // are NOT supported by DXVA2/D3D11 Video Acceleration.
-                // If the stream profile is unsupported, fall back to avdec_h264 (software decode).
-                bool profileSupported = true;
-                {
-                    // d3d11h264dec supported profiles (from gst-inspect output)
-                    static const char* const kHwSupportedProfiles[] = {
-                        "high", "progressive-high", "constrained-high",
-                        "main", "constrained-baseline", "baseline", nullptr
-                    };
-                    GstCaps *activeCaps = gst_pad_get_current_caps(pad);
-                    if (activeCaps) {
-                        const GstStructure *s = gst_caps_get_structure(activeCaps, 0);
-                        const gchar *profile = gst_structure_get_string(s, "profile");
-                        if (profile) {
-                            profileSupported = false;
-                            for (int i = 0; kHwSupportedProfiles[i]; ++i) {
-                                if (g_strcmp0(profile, kHwSupportedProfiles[i]) == 0) {
-                                    profileSupported = true;
-                                    break;
-                                }
-                            }
-                            if (!profileSupported) {
-                                qCWarning(GstVideoReceiverLog) << "UDP RTP H264: HW decoder"
-                                    << GST_ELEMENT_NAME(pc->decoder)
-                                    << "does not support profile" << profile
-                                    << "- falling back to avdec_h264" << self->_uri;
-                            }
-                        }
-                        gst_caps_unref(activeCaps);
-                    }
-                }
-
-                // If profile is not compatible with the HW decoder, swap to avdec_h264.
-                if (!profileSupported) {
-                    // Release the HW decoder that was reserved for this probe.
-                    // self->_decoder still holds a ref; swap it to the SW decoder.
-                    gst_object_unref(pc->decoder);          // release probe ctx's ref
-                    gst_clear_object(&self->_decoder);      // release member ref to HW decoder
-
-                    GstElement *swdec = gst_element_factory_make("avdec_h264", nullptr);
-                    if (!swdec) {
-                        qCCritical(GstVideoReceiverLog) << "UDP RTP H264: avdec_h264 fallback failed (factory_make)";
-                        gst_object_unref(pc->parseSrc);
-                        delete pc;
-                        return GST_PAD_PROBE_REMOVE;
-                    }
-                    self->_decoder = swdec;
-                    // factory_make returns a floating ref; sink it first so the member
-                    // pointer holds a plain strong reference, then take an extra ref for
-                    // member ownership.  Mirrors the same pattern used for the HW decoder
-                    // path above (gst_object_ref_sink + gst_object_ref).
-                    gst_object_ref_sink(self->_decoder); // floating → strong, ref_count = 1
-                    gst_object_ref(self->_decoder);      // member ownership, ref_count = 2
-                    pc->decoder = swdec;                    // probe ctx borrows (will be added to pipeline below)
-                    // Ref accounting:
-                    //   self->_decoder: ref_count = 2 (ref_sink + ref)
-                    //   gst_bin_add below: pipeline +1 (strong, floating already cleared) → ref_count = 3
-                    //   gst_object_unref(dec) below: releases pc borrow → ref_count = 2 (pipeline + member)
-                }
-
-                qCDebug(GstVideoReceiverLog) << "UDP RTP H264: h264parse first buffer, connecting decoder"
-                    << GST_ELEMENT_NAME(pc->decoder) << self->_uri;
-
-                // 1. Add decoder to pipeline (state is NULL at this point)
-                GstElement *dec = pc->decoder;
-                gst_bin_add(GST_BIN(self->_pipeline), dec);
-                // gst_bin_add takes its own ref; release pctx's ref/borrow now so the only
-                // remaining refs are: pipeline's ref + self->_decoder member ref.
-                gst_object_unref(dec);
-                // dec is still valid (pipeline holds a ref); use it below but do NOT unref again.
-
-                // 2. Connect h264parse src → decoder sink.
-                //    Use gst_pad_link_full with GST_PAD_LINK_CHECK_NOTHING to skip all compatibility
-                //    checks. The decoder sink pad is in NULL state here (not yet activated), so any
-                //    caps-based check would fail even though the caps are actually compatible.
-                //    The real caps negotiation happens inside gst_element_sync_state_with_parent
-                //    (step 4), at which point the decoder queries upstream and receives fully-resolved
-                //    caps from h264parse (profile/width/height are now known from the SPS NAL).
-                GstPad *decoderSink = gst_element_get_static_pad(dec, "sink");
-                if (!decoderSink) {
-                    qCCritical(GstVideoReceiverLog) << "UDP RTP H264: decoder has no sink pad";
-                    gst_object_unref(pc->parseSrc);
-                    delete pc;
-                    return GST_PAD_PROBE_REMOVE;
-                }
-                GstPadLinkReturn lr = gst_pad_link_full(pad, decoderSink,
-                    static_cast<GstPadLinkCheck>(GST_PAD_LINK_CHECK_NOTHING));
-                gst_object_unref(decoderSink);
-                if (lr != GST_PAD_LINK_OK) {
-                    qCCritical(GstVideoReceiverLog) << "UDP RTP H264: gst_pad_link_full h264parse ->" << GST_ELEMENT_NAME(dec) << "failed:" << lr;
-                    gst_object_unref(pc->parseSrc);
-                    delete pc;
-                    return GST_PAD_PROBE_REMOVE;
-                }
-
-                // 3. Connect decoder src → videoSink chain BEFORE activating the decoder.
-                //    The decoder src pad must have a downstream consumer before entering PLAYING,
-                //    otherwise decoded frames have nowhere to go → GST_FLOW_NOT_LINKED → not-negotiated.
-                //    At this point the decoder src pad caps are ANY (decoder not yet activated), but
-                //    _addVideoSink uses gst_pad_link_full CHECK_NOTHING — fine because caps will be
-                //    negotiated when the decoder is activated in step 4.
-                GstPad *decSrcPad = gst_element_get_static_pad(dec, "src");
-                if (!decSrcPad) {
-                    qCCritical(GstVideoReceiverLog) << "UDP RTP H264: decoder has no src pad";
-                    gst_object_unref(pc->parseSrc);
-                    delete pc;
-                    return GST_PAD_PROBE_REMOVE;
-                }
-                self->_onNewDecoderPad(decSrcPad);
-                gst_object_unref(decSrcPad);
-
-                // 4. Sync decoder state — upstream caps are now complete (profile/width/height from SPS),
-                //    downstream is connected → negotiation succeeds and decoder enters PLAYING.
-                (void) gst_element_sync_state_with_parent(dec);
-                qCDebug(GstVideoReceiverLog) << "UDP RTP H264: decoder" << GST_ELEMENT_NAME(dec) << "connected and activated";
-
-                gst_object_unref(pc->parseSrc);
-                delete pc;
-                return GST_PAD_PROBE_REMOVE; // one-shot: remove parse src probe
-            },
-            pctx, nullptr);
-
-        qCDebug(GstVideoReceiverLog) << "UDP RTP H264: h264parse added, waiting for first buffer to connect" << chosenDecoder << _uri;
-
-        // Release the local factory ref. Remaining refs:
-        //   _decoder member (added above via gst_object_ref) — released in _shutdownDecodingBranch
-        //   pctx->decoder (added via gst_object_ref) — released inside the probe callback
-        gst_object_unref(decoder);
+    if (!gst_element_link(src, h264parse) || !gst_element_link(h264parse, decoder)) {
+        qCCritical(GstVideoReceiverLog) << "UDP RTP H264: unable to link chain (h264parse+avdec_h264)";
+        return false;
     }
+    _decoder = decoder;
+    (void) gst_object_ref(_decoder);
+
+    GstPad *srcPad = gst_element_get_static_pad(_decoder, "src");
+    if (srcPad) {
+        _onNewDecoderPad(srcPad);
+        gst_object_unref(srcPad);
+    } else {
+        qCWarning(GstVideoReceiverLog) << "UDP RTP H264: avdec_h264 has no src pad" << _uri;
+    }
+
+    qCDebug(GstVideoReceiverLog) << "UDP RTP H264: h264parse+avdec_h264 linked" << _uri;
     return true;
 }
 
@@ -1619,32 +1361,22 @@ bool GstVideoReceiver::_addVideoSink(GstPad *pad)
         _videoConvert = nullptr;
 
     } else {
-        // ── Software decoder path ────────────────────────────────────────────────────────────────
-        // Chain: avdec_h264 src → videoconvert → qgcvideosinkbin(glsinkbin→glupload→qml6glsink)
-        //
-        // NOTE: No capsfilter is used here. avdec_h264 may output various YUV formats depending
-        // on the H.264 profile (e.g. YUV420P for Baseline/Main/High, YUV422P for High 4:2:2,
-        // YUV444P for High 4:4:4). The glsinkbin inside qgcvideosinkbin handles format conversion
-        // via glupload + glcolorconvert internally, so any video/x-raw format is accepted.
+        // ── Software decoder path (unchanged) ─────────────────────────────────────────────────────
+        // Chain: decoder (e.g. avdec_h264) -> videoconvert -> qgcvideosinkbin.
+        // glsinkbin handles format conversion internally; keep as-is for best soft-decode behaviour.
         _videoConvert = gst_element_factory_make("videoconvert", nullptr);
         if (!_videoConvert) {
             qCCritical(GstVideoReceiverLog) << "gst_element_factory_make('videoconvert') failed";
             gst_clear_caps(&caps);
             return false;
         }
-        // _videoCapsFilter is unused in the SW path; leave it null.
         _videoCapsFilter = nullptr;
 
-        // Same as D3D11 path: acquire an explicit ref for each member pointer.
         (void) gst_object_ref(_videoConvert);
         (void) gst_object_ref(_videoSink);
         (void) gst_bin_add_many(GST_BIN(_pipeline), _videoConvert, _videoSink, nullptr);
         (void) gst_element_sync_state_with_parent(_videoConvert);
 
-        // Link decoder pad → videoconvert.
-        // Use CHECK_NOTHING: decoder src pad may still be in NULL state (not yet activated)
-        // when this is called from the deferred-connect probe, so caps-based checks would
-        // spuriously fail. Actual negotiation happens when the decoder is activated.
         GstPad *vcSink = gst_element_get_static_pad(_videoConvert, "sink");
         if (!vcSink || gst_pad_link_full(pad, vcSink,
                 static_cast<GstPadLinkCheck>(GST_PAD_LINK_CHECK_NOTHING)) != GST_PAD_LINK_OK) {
