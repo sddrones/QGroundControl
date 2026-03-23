@@ -56,6 +56,7 @@ G_END_DECLS
 namespace GStreamer
 {
 
+
 void _registerPlugins()
 {
 #ifdef QGC_GST_STATIC_BUILD
@@ -546,6 +547,7 @@ bool initialize()
     _logDecoderRanks();
     _setCodecPriorities(static_cast<GStreamer::VideoDecoderOptions>(SettingsManager::instance()->videoSettings()->forceVideoDecoder()->rawValue().toInt()));
 
+
     GstElement *sink = gst_element_factory_make("qml6glsink", nullptr);
     if (!sink) {
         qCCritical(GStreamerLog) << "failed to init qml6glsink";
@@ -558,10 +560,10 @@ bool initialize()
 
 void *createVideoSink(QQuickItem *widget, QObject *parent)
 {
-    GstElement *videoSinkBin = gst_element_factory_make("qgcvideosinkbin", NULL);
+    GstElement *videoSinkBin = gst_element_factory_make("qgcvideosinkbin", nullptr);
     if (videoSinkBin) {
         if (widget) {
-            g_object_set(videoSinkBin, "widget", widget, NULL);
+            g_object_set(videoSinkBin, "widget", widget, nullptr);
         }
     } else {
         qCCritical(GStreamerLog) << "gst_element_factory_make('qgcvideosinkbin') failed";

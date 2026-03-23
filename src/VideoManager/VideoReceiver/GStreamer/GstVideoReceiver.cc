@@ -9,8 +9,11 @@
 //-----------------------------------------------------------------------------
 
 #include "GstVideoReceiver.h"
+#include "GStreamer.h"
 #include "GStreamerHelpers.h"
 #include "QGCLoggingCategory.h"
+#include "SettingsManager.h"
+#include "VideoSettings.h"
 
 #include <QtCore/QDateTime>
 #include <QtCore/QUrl>
@@ -1125,9 +1128,7 @@ bool GstVideoReceiver::_addDecoderUdpRtpH264(GstElement *src)
 {
     // NOTE: parsebin in sourcebin already handles RTP depayloading (rtph264depay) upstream.
     // By the time data reaches _decoderValve, it is already video/x-h264 (byte-stream).
-    // For UDP streams we force software decode (avdec_h264). This avoids D3D11 memory output and
-    // prevents the GPU→CPU→GPU round-trip (d3d11download + qml6glsink) which can be slower than
-    // pure software decode for typical 720p/1080p low-latency streams.
+    // This fixed software path is used when "Force software decoder" is selected.
 
     GstElement *h264parse = gst_element_factory_make("h264parse", nullptr);
     if (!h264parse) {
@@ -1187,9 +1188,18 @@ bool GstVideoReceiver::_addDecoder(GstElement *src)
     gst_clear_object(&srcpad);
 
     if (_uri.contains(QStringLiteral("udp://"), Qt::CaseInsensitive)) {
+        const auto decoderMode = static_cast<GStreamer::VideoDecoderOptions>(
+            SettingsManager::instance()->videoSettings()->forceVideoDecoder()->rawValue().toInt());
+        const bool forceSoftware = (decoderMode == GStreamer::ForceVideoDecoderSoftware);
+
+        if (forceSoftware) {
+            qCDebug(GstVideoReceiverLog) << "_addDecoder: UDP stream + force software decoder, using avdec_h264 path" << _uri;
+            gst_clear_caps(&caps);
+            return _addDecoderUdpRtpH264(src);
+        }
+
+        qCDebug(GstVideoReceiverLog) << "_addDecoder: UDP stream + non-software decoder mode, using decodebin3 path" << _uri;
         gst_clear_caps(&caps);
-        // For UDP streams, use fixed H264 decode chain: rtpjitterbuffer -> rtph264depay -> h264parse -> avdec_h264
-        return _addDecoderUdpRtpH264(src);
     }
 
     _decoder = _makeDecoder();
