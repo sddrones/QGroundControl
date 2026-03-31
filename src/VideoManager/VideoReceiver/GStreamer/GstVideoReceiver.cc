@@ -127,7 +127,6 @@ void GstVideoReceiver::start(uint32_t timeout)
                          "max-size-buffers", 1u,
                          "max-size-time", (guint64)0,
                          "max-size-bytes", 0u,
-                         "leaky", 2, // GST_QUEUE_LEAK_DOWNSTREAM
                          nullptr);
         }
 
@@ -146,7 +145,6 @@ void GstVideoReceiver::start(uint32_t timeout)
             qCCritical(GstVideoReceiverLog) << "gst_element_factory_make('queue') failed";
             break;
         }
-
         _recorderValve = gst_element_factory_make("valve", nullptr);
         if (!_recorderValve) {
             qCCritical(GstVideoReceiverLog) << "gst_element_factory_make('valve') failed";
@@ -184,7 +182,6 @@ void GstVideoReceiver::start(uint32_t timeout)
                          "max-size-buffers", 1u,
                          "max-size-time", (guint64)0,
                          "max-size-bytes", 0u,
-                         "leaky", 2, // GST_QUEUE_LEAK_DOWNSTREAM
                          nullptr);
         }
 
@@ -689,8 +686,10 @@ void GstVideoReceiver::_onParserDeepElementAdded(GstBin *bin, GstBin *sub_bin, G
     if (factory) {
         const gchar *name = gst_plugin_feature_get_name(GST_PLUGIN_FEATURE(factory));
         if (strcmp(name, "rtpjitterbuffer") == 0) {
-            g_object_set(element, "latency", 0u, nullptr);
-            qCDebug(GstVideoReceiverLog) << "_onParserDeepElementAdded: set rtpjitterbuffer latency=0 for low-latency mode";
+            // OpenIPC-style low-latency setup: keep a small jitter buffer (12ms)
+            // to avoid severe quality degradation on mild network jitter.
+            g_object_set(element, "latency", 12u, nullptr);
+            qCDebug(GstVideoReceiverLog) << "_onParserDeepElementAdded: set rtpjitterbuffer latency=12";
         }
     }
 }
@@ -1191,6 +1190,29 @@ bool GstVideoReceiver::_addDecoder(GstElement *src)
         const auto decoderMode = static_cast<GStreamer::VideoDecoderOptions>(
             SettingsManager::instance()->videoSettings()->forceVideoDecoder()->rawValue().toInt());
         const bool forceSoftware = (decoderMode == GStreamer::ForceVideoDecoderSoftware);
+        bool isH264 = false;
+        if (caps) {
+            const guint n = gst_caps_get_size(caps);
+            for (guint i = 0; i < n; ++i) {
+                const GstStructure *s = gst_caps_get_structure(caps, i);
+                if (!s) {
+                    continue;
+                }
+                const gchar *name = gst_structure_get_name(s);
+                if (name && (strcmp(name, "video/x-h264") == 0)) {
+                    isH264 = true;
+                    break;
+                }
+            }
+        }
+
+        // OpenIPC-aligned deterministic path: in low-latency UDP H264, prefer fixed software decoder chain.
+        // This avoids decoder autoplug buffering variability from decodebin3.
+        if ((_buffer < 0) && isH264) {
+            qCDebug(GstVideoReceiverLog) << "_addDecoder: low-latency UDP H264, using avdec_h264 fast-path" << _uri;
+            gst_clear_caps(&caps);
+            return _addDecoderUdpRtpH264(src);
+        }
 
         if (forceSoftware) {
             qCDebug(GstVideoReceiverLog) << "_addDecoder: UDP stream + force software decoder, using avdec_h264 path" << _uri;
