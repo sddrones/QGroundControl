@@ -32,6 +32,7 @@
 #include "QGCApplication.h"
 
 #include <QtCore/QApplicationStatic>
+#include <QtCore/QTimer>
 #include <QtQml/qqml.h>
 
 QGC_LOGGING_CATEGORY(SettingsManagerLog, "Utilities.SettingsManager")
@@ -66,7 +67,11 @@ void SettingsManager::init()
     _unitsSettings = new UnitsSettings(this); // Must be first since AppSettings references it
 
     _appSettings = new AppSettings(this);
-    _loadSettingsFiles();
+    // Avoid startup stalls caused by slow/locked filesystem access while loading settings override files.
+    // Defer this non-critical I/O until the event loop is running.
+    QTimer::singleShot(0, this, [this]() {
+        _loadSettingsFiles();
+    });
 
     _autoConnectSettings = new AutoConnectSettings(this);
     _batteryIndicatorSettings = new BatteryIndicatorSettings(this);

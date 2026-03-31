@@ -54,6 +54,13 @@
     "default":      false
 },
 {
+    "name":         "showVehicleTelemetryOverlay",
+    "shortDesc":    "Video Telemetry Overlay",
+    "longDesc":     "When enabled, show MAVLink telemetry over the video using VideoTelemetryOverlayLayout.json (user file in app config folder overrides built-in).",
+    "type":         "bool",
+    "default":      false
+},
+{
     "name":             "videoFit",
     "shortDesc": "Video Display Fit",
     "longDesc":  "Handle Video Aspect Ratio.",

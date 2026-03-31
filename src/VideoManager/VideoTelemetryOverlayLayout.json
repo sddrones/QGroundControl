@@ -1,0 +1,249 @@
+{
+    "version": 1,
+    "referenceWidth": 1920,
+    "referenceHeight": 1080,
+    "items": [
+        {
+            "id": "groundSpeed",
+            "x": 48,
+            "y": 420,
+            "icon": "",
+            "style": "speedTape",
+            "topValue": 100,
+            "bottomValue": 0,
+            "rightValueId": "groundSpeedTape",
+            "tapeHeightVideoPx": 260,
+            "tapeLineWidthVideoPx": 4,
+            "tapeMarkerSizeVideoPx": 26,
+            "tapeLabelGapVideoPx": 10,
+            "tapeAxisXVideoPx": 16,
+            "blockWidthVideoPx": 180,
+            "lines": ["{label}", "{value}"],
+            "label": "GS",
+            "fontSizeVideoPx": 32,
+            "textColor": "#00FF00"
+        },
+        {
+            "id": "altitudeRelative",
+            "x": 1692,
+            "y": 420,
+            "icon": "",
+            "style": "speedTape",
+            "mirror": true,
+            "topValue": 1000,
+            "bottomValue": 0,
+            "rightValueId": "altitudeRelative",
+            "rightValueNumericOnly": true,
+            "tapeHeightVideoPx": 260,
+            "tapeLineWidthVideoPx": 4,
+            "tapeMarkerSizeVideoPx": 26,
+            "tapeLabelGapVideoPx": 10,
+            "tapeAxisXVideoPx": 16,
+            "blockWidthVideoPx": 180,
+            "lines": ["{label}", "{value}"],
+            "label": "ALT",
+            "fontSizeVideoPx": 32,
+            "textColor": "#00FF00"
+        },
+        {
+            "id": "batteryIcon",
+            "x": 30,
+            "y": 1000,
+            "icon": "/qmlimages/battery.svg",
+            "iconSizeVideoPx": 70,
+            "iconOpacity": 1,
+            "lines": [],
+            "label": "",
+            "fontSizeVideoPx": 32,
+            "textColor": "#00FF00"
+        },
+        {
+            "id": "batteryPercent",
+            "x": 92,
+            "y": 1000,
+            "icon": "",
+            "lines": ["{value}"],
+            "label": "",
+            "fontSizeVideoPx": 32,
+            "textColor": "#00FF00"
+        },
+        {
+            "id": "batteryVoltageCurrent",
+            "x": 92,
+            "y": 1035,
+            "icon": "",
+            "lines": ["{value}"],
+            "label": "",
+            "fontSizeVideoPx": 32,
+            "textColor": "#00FF00"
+        },
+        {
+            "id": "sateliteIcon",
+            "x": 320,
+            "y": 1000,
+            "icon": "/qmlimages/satelite.svg",
+            "iconSizeVideoPx": 70,
+            "iconOpacity": 1,
+            "lines": [],
+            "label": "",
+            "fontSizeVideoPx": 32,
+            "textColor": "#00FF00"
+        },
+        {
+            "id": "gpsCount",
+            "x": 400,
+            "y": 1000,
+            "icon": "",
+            "lines": ["{value}"],
+            "label": "SAT",
+            "fontSizeVideoPx": 32,
+            "textColor": "#00FF00"
+        },
+        {
+            "id": "gpsAccuracy",
+            "x": 400,
+            "y": 1035,
+            "icon": "",
+            "lines": ["{value}"],
+            "label": "",
+            "fontSizeVideoPx": 32,
+            "textColor": "#00FF00"
+        },
+        {
+            "id": "signalIcon",
+            "x": 1350,
+            "y": 1000,
+            "icon": "/qmlimages/signal.svg",
+            "iconSizeVideoPx": 70,
+            "iconOpacity": 1,
+            "lines": [],
+            "label": "",
+            "fontSizeVideoPx": 32,
+            "textColor": "#00FF00"
+        },
+        {
+            "id": "linkTransport",
+            "x": 1430,
+            "y": 1000,
+            "icon": "",
+            "lines": ["{value}"],
+            "label": "",
+            "fontSizeVideoPx": 32,
+            "textColor": "#00FF00"
+        },
+        {
+            "id": "rcFmPercent",
+            "x": 1430,
+            "y": 1035,
+            "icon": "",
+            "lines": ["{value}"],
+            "label": "",
+            "fontSizeVideoPx": 32,
+            "textColor": "#00FF00"
+        },
+        {
+            "id": "timeIcon",
+            "x": 1580,
+            "y": 1000,
+            "icon": "/qmlimages/time.svg",
+            "iconSizeVideoPx": 70,
+            "iconOpacity": 1,
+            "lines": [],
+            "label": "",
+            "fontSizeVideoPx": 32,
+            "textColor": "#00FF00"
+        },
+        {
+            "id": "flightTime",
+            "x": 1660,
+            "y": 1000,
+            "icon": "",
+            "lines": ["{value}"],
+            "label": "",
+            "fontSizeVideoPx": 32,
+            "textColor": "#00FF00"
+        },
+        {
+            "id": "waypointDistanceAndIndex",
+            "x": 1660,
+            "y": 1035,
+            "icon": "",
+            "lines": ["{value}"],
+            "label": "",
+            "fontSizeVideoPx": 32,
+            "textColor": "#00FF00"
+        },
+        {
+            "id": "leadingPanel",
+            "x": 605,
+            "y": 900,
+            "icon": "",
+            "style": "leadingPanel",
+            "headingValueId": "heading",
+            "panelWidthVideoPx": 640,
+            "panelHeightVideoPx": 190,
+            "panelLayout": {
+                "headingTape": {
+                    "xRatio": 0.14,
+                    "yRatio": 0.1,
+                    "widthRatio": 0.72,
+                    "heightRatio": 0.2,
+                    "borderWidthVideoPx": 2,
+                    "arrowWidthVideoPx": 20,
+                    "arrowHeightVideoPx": 12,
+                    "arrowOffsetAboveVideoPx": 3,
+                    "tickSpacingVideoPx": 16,
+                    "tickStep": 5,
+                    "visibleTickCount": 5,
+                    "repeatCycles": 3
+                },
+                "leftModes": {
+                    "xRatio": 0,
+                    "yRatio": 0.31,
+                    "spacingVideoPx": 8,
+                    "paddingVideoPx": 4,
+                    "labels": [ "HOLD", "LUN1", "LUN2" ]
+                },
+                "rightModes": {
+                    "rightMarginRatio": 0,
+                    "yRatio": 0.31,
+                    "spacingVideoPx": 8,
+                    "paddingVideoPx": 4
+                },
+                "centerStatus": {
+                    "yRatio": 0.395,
+                    "horizontalOffsetRatio": 0,
+                    "spacingVideoPx": 10,
+                    "badgePaddingVideoPx": 6
+                },
+                "bottomBar": {
+                    "yRatio": 0.76,
+                    "horizontalOffsetRatio": 0,
+                    "spacingVideoPx": 12,
+                    "zoomMin": 0.1,
+                    "zoomMax": 4,
+                    "videoRotateMaxDeg": 15,
+                    "zoomRotateFontVideoPx": 32,
+                    "zoomBarWidthVideoPx": 220,
+                    "zoomBarHeightVideoPx": 20,
+                    "zoomLineHeightVideoPx": 4,
+                    "zoomMarkerWidthVideoPx": 16,
+                    "zoomMarkerHeightVideoPx": 12
+                },
+                "fonts": {
+                    "titleScale": 0.78,
+                    "modeScale": 0.75,
+                    "centerScale": 1.28,
+                    "smallScale": 0.9
+                },
+                "selection": {
+                    "borderWidthVideoPx": 1
+                }
+            },
+            "lines": [],
+            "label": "",
+            "fontSizeVideoPx": 36,
+            "textColor": "#00FF00"
+        }
+    ]
+}

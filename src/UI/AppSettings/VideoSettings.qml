@@ -82,6 +82,13 @@ SettingsPage {
 
         FactCheckBoxSlider {
             Layout.fillWidth:   true
+            text:               qsTr("Show vehicle telemetry on video")
+            fact:               _videoSettings.showVehicleTelemetryOverlay
+            visible:            fact.visible && (!_videoSourceDisabled)
+        }
+
+        FactCheckBoxSlider {
+            Layout.fillWidth:   true
             text:               qsTr("Stop recording when disarmed")
             fact:               _videoSettings.disableWhenDisarmed
             visible:            !_videoAutoStreamConfig && _isStreamSource && fact.visible

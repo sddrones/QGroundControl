@@ -11,6 +11,9 @@
 #include "Vehicle.h"
 #include "VideoReceiver.h"
 #include "VideoSettings.h"
+#include "OnlyDigitalUdpBridge.h"
+#include "LinkConfiguration.h"
+#include "VehicleLinkManager.h"
 #ifdef QGC_GST_STREAMING
 #include "GStreamer.h"
 #else
@@ -21,6 +24,11 @@
 
 #include <QtCore/QApplicationStatic>
 #include <QtCore/QDir>
+#include <QtCore/QFile>
+#include <QtCore/QStandardPaths>
+#include <QtCore/QJsonDocument>
+#include <QtCore/QJsonObject>
+#include <QtCore/QJsonArray>
 #include <QtQml/QQmlEngine>
 #include <QtQuick/QQuickItem>
 #include <QtQuick/QQuickWindow>
@@ -52,6 +60,13 @@ VideoManager::VideoManager(QObject *parent)
 #else
     (void) qmlRegisterType<VideoItemStub>("org.freedesktop.gstreamer.Qt6GLVideoItem", 1, 0, "GstGLQt6VideoItem");
 #endif
+
+    _onlyDigitalUdpBridge = new OnlyDigitalUdpBridge(this);
+    connect(_onlyDigitalUdpBridge, &OnlyDigitalUdpBridge::onlyDigitalJsonUpdated, this,
+            [this](const QString& jsonStr, qint64 /*timestampUnixMs*/) {
+                _onlyDigitalLatestJson = jsonStr;
+                emit onlyDigitalLatestJsonChanged();
+            });
 }
 
 VideoManager::~VideoManager()
@@ -800,6 +815,98 @@ void VideoManager::startVideo()
     }
 
     _restartAllVideos();
+}
+
+QString VideoManager::loadVideoTelemetryOverlayLayout() const
+{
+    auto itemsCount = [](const QString& jsonText) -> int {
+        QJsonParseError parseError{};
+        const QJsonDocument doc = QJsonDocument::fromJson(jsonText.toUtf8(), &parseError);
+        if (parseError.error != QJsonParseError::NoError || !doc.isObject()) {
+            return -1;
+        }
+        const QJsonObject obj = doc.object();
+        const QJsonValue itemsVal = obj.value(QStringLiteral("items"));
+        if (!itemsVal.isArray()) {
+            return -1;
+        }
+        return itemsVal.toArray().size();
+    };
+
+    const QString fileName = QStringLiteral("VideoTelemetryOverlayLayout.json");
+    const QString userPath = QDir(QStandardPaths::writableLocation(QStandardPaths::AppConfigLocation)).filePath(fileName);
+    QFile userFile(userPath);
+    if (userFile.exists() && userFile.open(QIODevice::ReadOnly)) {
+        const QString json = QString::fromUtf8(userFile.readAll());
+        userFile.close();
+        if (!json.trimmed().isEmpty()) {
+            const int count = itemsCount(json);
+            qCDebug(VideoManagerLog) << "VideoTelemetryOverlayLayout loaded from user"
+                                     << userPath << "items=" << count;
+            return json;
+        }
+    }
+    QFile resourceFile(QStringLiteral(":/json/VideoTelemetryOverlayLayout.json"));
+    if (resourceFile.open(QIODevice::ReadOnly)) {
+        const QString json = QString::fromUtf8(resourceFile.readAll());
+        const int count = itemsCount(json);
+        qCDebug(VideoManagerLog) << "VideoTelemetryOverlayLayout loaded from qrc"
+                                 << "items=" << count;
+        return json;
+    }
+    qCWarning(VideoManagerLog) << "Video telemetry overlay layout missing";
+    return QStringLiteral("{\"version\":1,\"referenceWidth\":1920,\"referenceHeight\":1080,\"items\":[]}");
+}
+
+void VideoManager::sendOnlyDigitalJson(const QString& jsonStr)
+{
+    if (!_onlyDigitalUdpBridge) {
+        return;
+    }
+
+    _onlyDigitalUdpBridge->sendOnlyDigitalJson(jsonStr);
+}
+
+QString VideoManager::telemetryLinkTransportLabel(Vehicle *vehicle) const
+{
+    if (!vehicle) {
+        return tr("Unknown");
+    }
+    const WeakLinkInterfacePtr weak = vehicle->vehicleLinkManager()->primaryLink();
+    const SharedLinkInterfacePtr link = weak.lock();
+    if (!link) {
+        return tr("Unknown");
+    }
+    const SharedLinkConfigurationPtr config = link->linkConfiguration();
+    if (!config) {
+        return tr("Unknown");
+    }
+    switch (config->type()) {
+    case LinkConfiguration::TypeUdp:
+    case LinkConfiguration::TypeTcp:
+        return tr("WIFI");
+#ifndef QGC_NO_SERIAL_LINK
+    case LinkConfiguration::TypeSerial:
+        return tr("Wired");
+#endif
+#ifdef QGC_ENABLE_BLUETOOTH
+    case LinkConfiguration::TypeBluetooth:
+        return tr("Bluetooth");
+#endif
+#ifdef QT_DEBUG
+    case LinkConfiguration::TypeMock:
+        return tr("Mock");
+#endif
+#ifndef QGC_AIRLINK_DISABLED
+    case LinkConfiguration::AirLink:
+        return tr("Air Link");
+#endif
+    case LinkConfiguration::TypeLogReplay:
+        return tr("Log Replay");
+    default:
+        break;
+    }
+    return tr("Unknown");
 }
 
 /*===========================================================================*/

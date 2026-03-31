@@ -246,4 +246,30 @@ Item {
         id: obstacleDistance
         showText: pipState.state === pipState.fullState
     }
+
+    VideoTelemetryOverlay {
+        id: videoTelemetryOverlay
+        anchors.fill: parent
+        z: 50
+        visible: (QGroundControl.settingsManager.videoSettings.showVehicleTelemetryOverlay
+                  ? QGroundControl.settingsManager.videoSettings.showVehicleTelemetryOverlay.rawValue
+                  : true)
+                 && (QGroundControl.videoManager.isStreamSource || QGroundControl.videoManager.isUvc)
+        videoContentX: QGroundControl.videoManager.isStreamSource
+                       ? (parent.width - videoStreaming.getWidth()) / 2
+                       : (QGroundControl.videoManager.isUvc && cameraLoader.item
+                          ? (parent.width - cameraLoader.item.width) / 2
+                          : 0)
+        videoContentY: QGroundControl.videoManager.isStreamSource
+                       ? (parent.height - videoStreaming.getHeight()) / 2
+                       : (QGroundControl.videoManager.isUvc && cameraLoader.item
+                          ? (parent.height - cameraLoader.item.height) / 2
+                          : 0)
+        videoContentW: QGroundControl.videoManager.isStreamSource
+                       ? videoStreaming.getWidth()
+                       : (QGroundControl.videoManager.isUvc && cameraLoader.item ? cameraLoader.item.width : parent.width)
+        videoContentH: QGroundControl.videoManager.isStreamSource
+                       ? videoStreaming.getHeight()
+                       : (QGroundControl.videoManager.isUvc && cameraLoader.item ? cameraLoader.item.height : parent.height)
+    }
 }

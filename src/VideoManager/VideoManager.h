@@ -14,6 +14,7 @@ class SubtitleWriter;
 class Vehicle;
 class VideoReceiver;
 class VideoSettings;
+class OnlyDigitalUdpBridge;
 
 class VideoManager : public QObject
 {
@@ -42,6 +43,9 @@ class VideoManager : public QObject
     Q_PROPERTY(QString  imageFile               READ imageFile                                  NOTIFY imageFileChanged)
     Q_PROPERTY(QString  uvcVideoSourceID        READ uvcVideoSourceID                           NOTIFY uvcVideoSourceIDChanged)
 
+    /// Latest OnlyDigital UDP JSON payload (timestampUnixMs filtered in C++)
+    Q_PROPERTY(QString onlyDigitalLatestJson READ onlyDigitalLatestJson NOTIFY onlyDigitalLatestJsonChanged)
+
 public:
     explicit VideoManager(QObject *parent = nullptr);
     ~VideoManager();
@@ -55,6 +59,10 @@ public:
     Q_INVOKABLE void startVideo();
     Q_INVOKABLE void stopRecording();
     Q_INVOKABLE void stopVideo();
+    Q_INVOKABLE QString loadVideoTelemetryOverlayLayout() const;
+    Q_INVOKABLE QString telemetryLinkTransportLabel(Vehicle *vehicle) const;
+
+    Q_INVOKABLE void sendOnlyDigitalJson(const QString& jsonStr);
 
     void init(QQuickWindow *mainWindow);
     void cleanup();
@@ -74,6 +82,7 @@ public:
     QSize videoSize() const { return _videoSize; }
     QString imageFile() const { return _imageFile; }
     QString uvcVideoSourceID() const { return _uvcVideoSourceID; }
+    QString onlyDigitalLatestJson() const { return _onlyDigitalLatestJson; }
     void setfullScreen(bool on);
     static bool gstreamerEnabled();
     static bool qtmultimediaEnabled();
@@ -94,6 +103,8 @@ signals:
     void streamingChanged();
     void uvcVideoSourceIDChanged();
     void videoSizeChanged();
+
+    void onlyDigitalLatestJsonChanged();
 
 private slots:
     void _communicationLostChanged(bool communicationLost);
@@ -129,6 +140,9 @@ private:
     QString _uvcVideoSourceID;
     Vehicle *_activeVehicle = nullptr;
     QQuickWindow *_mainWindow = nullptr;
+
+    OnlyDigitalUdpBridge* _onlyDigitalUdpBridge = nullptr;
+    QString _onlyDigitalLatestJson;
 };
 
 /*===========================================================================*/
