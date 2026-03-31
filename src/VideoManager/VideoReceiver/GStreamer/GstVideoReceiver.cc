@@ -686,10 +686,10 @@ void GstVideoReceiver::_onParserDeepElementAdded(GstBin *bin, GstBin *sub_bin, G
     if (factory) {
         const gchar *name = gst_plugin_feature_get_name(GST_PLUGIN_FEATURE(factory));
         if (strcmp(name, "rtpjitterbuffer") == 0) {
-            // OpenIPC-style low-latency setup: keep a small jitter buffer (12ms)
+            // OpenIPC-style low-latency setup: keep a small jitter buffer (11ms)
             // to avoid severe quality degradation on mild network jitter.
-            g_object_set(element, "latency", 12u, nullptr);
-            qCDebug(GstVideoReceiverLog) << "_onParserDeepElementAdded: set rtpjitterbuffer latency=12";
+            g_object_set(element, "latency", 11u, nullptr);
+            qCDebug(GstVideoReceiverLog) << "_onParserDeepElementAdded: set rtpjitterbuffer latency=11";
         }
     }
 }
