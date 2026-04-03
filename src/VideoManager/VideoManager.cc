@@ -99,6 +99,20 @@ void VideoManager::init(QQuickWindow *mainWindow)
     (void) connect(_videoSettings->tcpUrl(), &Fact::rawValueChanged, this, &VideoManager::_videoSourceChanged);
     (void) connect(_videoSettings->aspectRatio(), &Fact::rawValueChanged, this, &VideoManager::aspectRatioChanged);
     (void) connect(_videoSettings->lowLatencyMode(), &Fact::rawValueChanged, this, [this](const QVariant &value) { Q_UNUSED(value); _restartAllVideos(); });
+    (void) connect(_videoSettings->showVehicleTelemetryOverlay(), &Fact::rawValueChanged, this, [this](const QVariant &value) {
+        Q_UNUSED(value);
+
+        // When toggling overlay, ensure the udpOverlayVideo receiver's URI
+        // is updated *before* restarting. Otherwise, disabling clears URI,
+        // and enabling again may fail to start due to empty URI.
+        for (VideoReceiver *receiver : std::as_const(_videoReceivers)) {
+            if (receiver && receiver->name() == QStringLiteral("udpOverlayVideo")) {
+                (void)_updateSettings(receiver);
+            }
+        }
+
+        _restartAllVideos();
+    });
     (void) connect(MultiVehicleManager::instance(), &MultiVehicleManager::activeVehicleChanged, this, &VideoManager::_setActiveVehicle);
 
     (void) connect(this, &VideoManager::autoStreamConfiguredChanged, this, &VideoManager::_videoSourceChanged);
@@ -124,7 +138,8 @@ void VideoManager::_initAfterQmlIsReady()
 
     static const QStringList videoStreamList = {
         "videoContent",
-        "thermalVideo"
+        "thermalVideo",
+        "udpOverlayVideo"
     };
     for (const QString &streamName : videoStreamList) {
         VideoReceiver *receiver = QGCCorePlugin::instance()->createVideoReceiver(this);
@@ -203,6 +218,9 @@ void VideoManager::startRecording(const QString &videoFile)
     const QString videoFileNameTemplate = savePath + "/" + videoFileUrl + ".%1" + ext;
 
     for (VideoReceiver *receiver : std::as_const(_videoReceivers)) {
+        if (receiver->name() == QStringLiteral("udpOverlayVideo")) {
+            continue; // avoid recording extra overlay stream
+        }
         if (!receiver->started()) {
             qCDebug(VideoManagerLog) << "Video receiver is not ready.";
             continue;
@@ -216,6 +234,9 @@ void VideoManager::startRecording(const QString &videoFile)
 void VideoManager::stopRecording()
 {
     for (VideoReceiver *receiver : std::as_const(_videoReceivers)) {
+        if (receiver->name() == QStringLiteral("udpOverlayVideo")) {
+            continue;
+        }
         receiver->stopRecording();
     }
 }
@@ -232,6 +253,9 @@ void VideoManager::grabImage(const QString &imageFile)
     emit imageFileChanged(_imageFile);
 
     for (VideoReceiver *receiver : std::as_const(_videoReceivers)) {
+        if (receiver->name() == QStringLiteral("udpOverlayVideo")) {
+            continue; // avoid taking screenshot from extra overlay stream
+        }
         receiver->takeScreenshot(_imageFile);
         // QSharedPointer<QQuickItemGrabResult> result = receiver->widget()->grabToImage(const QSize &targetSize = QSize())
     }
@@ -240,6 +264,9 @@ void VideoManager::grabImage(const QString &imageFile)
 double VideoManager::aspectRatio() const
 {
     for (VideoReceiver *receiver : _videoReceivers) {
+        if (receiver->name() != QStringLiteral("videoContent")) {
+            continue;
+        }
         QGCVideoStreamInfo *pInfo = receiver->videoStreamInfo();
         if (!receiver->isThermal() && pInfo && !pInfo->isThermal()) {
             return pInfo->aspectRatio();
@@ -265,6 +292,9 @@ double VideoManager::thermalAspectRatio() const
 double VideoManager::hfov() const
 {
     for (VideoReceiver *receiver : _videoReceivers) {
+        if (receiver->name() != QStringLiteral("videoContent")) {
+            continue;
+        }
         QGCVideoStreamInfo *pInfo = receiver->videoStreamInfo();
         if (!receiver->isThermal() && pInfo && !pInfo->isThermal()) {
             return pInfo->hfov();
@@ -366,6 +396,11 @@ void VideoManager::_videoSourceChanged()
         QGCCameraManager* camMgr = _activeVehicle->cameraManager();
         for (VideoReceiver *receiver : std::as_const(_videoReceivers)) {
             QGCVideoStreamInfo* info = nullptr;
+            if (receiver->name() == QStringLiteral("udpOverlayVideo")) {
+                receiver->setVideoStreamInfo(nullptr);
+                changed |= _updateSettings(receiver);
+                continue;
+            }
             if (receiver->isThermal()) {
                 info = camMgr ? camMgr->thermalStreamInstance() : nullptr;
             } else {
@@ -377,6 +412,11 @@ void VideoManager::_videoSourceChanged()
         }
     } else {
         for (VideoReceiver *receiver : std::as_const(_videoReceivers)) {
+            if (receiver->name() == QStringLiteral("udpOverlayVideo")) {
+                receiver->setVideoStreamInfo(nullptr);
+                changed |= _updateSettings(receiver);
+                continue;
+            }
             receiver->setVideoStreamInfo(nullptr);
             changed |= _updateSettings(receiver);
         }
@@ -425,6 +465,9 @@ bool VideoManager::_updateUVC(VideoReceiver *receiver)
 bool VideoManager::autoStreamConfigured() const
 {
     for (VideoReceiver *receiver : _videoReceivers) {
+        if (receiver->name() != QStringLiteral("videoContent")) {
+            continue;
+        }
         QGCVideoStreamInfo *pInfo = receiver->videoStreamInfo();
         if (!receiver->isThermal() && pInfo && !pInfo->isThermal()) {
             return !pInfo->uri().isEmpty();
@@ -436,6 +479,9 @@ bool VideoManager::autoStreamConfigured() const
 
 bool VideoManager::_updateAutoStream(VideoReceiver *receiver)
 {
+    if (receiver && receiver->name() == QStringLiteral("udpOverlayVideo")) {
+        return false; // overlay stream doesn't follow vehicle/camera auto stream
+    }
     const QGCVideoStreamInfo *pInfo = receiver->videoStreamInfo();
     if (!pInfo) {
         return false;
@@ -521,6 +567,18 @@ bool VideoManager::_updateSettings(VideoReceiver *receiver)
         settingsChanged = true;
     }
 
+    // UDP overlay stream is fixed and independent from the active vehicle/camera.
+    if (receiver->name() == QStringLiteral("udpOverlayVideo")) {
+        const bool enabled = _videoSettings->showVehicleTelemetryOverlay()->rawValue().toBool();
+        if (enabled) {
+            settingsChanged |= _updateVideoUri(receiver, QStringLiteral("udp://0.0.0.0:5700"));
+        } else {
+            // Keep receiver idle when overlay disabled (don't bind UDP port).
+            settingsChanged |= _updateVideoUri(receiver, QString());
+        }
+        return settingsChanged;
+    }
+
     if (receiver->isThermal()) {
         return settingsChanged;
     }
@@ -594,6 +652,10 @@ void VideoManager::_setActiveVehicle(Vehicle *vehicle)
         }
 
         for (VideoReceiver *receiver : std::as_const(_videoReceivers)) {
+            if (receiver->name() == QStringLiteral("udpOverlayVideo")) {
+                receiver->setVideoStreamInfo(nullptr);
+                continue;
+            }
             if (_activeVehicle->cameraManager()) {
                 if (receiver->isThermal()) {
                     receiver->setVideoStreamInfo(_activeVehicle->cameraManager()->thermalStreamInstance());
@@ -741,7 +803,7 @@ void VideoManager::_initVideoReceiver(VideoReceiver *receiver, QQuickWindow *win
 
     (void) connect(receiver, &VideoReceiver::streamingChanged, this, [this, receiver](bool active) {
         qCDebug(VideoManagerLog) << "Video" << receiver->name() << "streaming changed, active:" << (active ? "yes" : "no");
-        if (!receiver->isThermal()) {
+        if (receiver->name() == QStringLiteral("videoContent")) {
             _streaming = active;
             emit streamingChanged();
         }
@@ -749,7 +811,7 @@ void VideoManager::_initVideoReceiver(VideoReceiver *receiver, QQuickWindow *win
 
     (void) connect(receiver, &VideoReceiver::decodingChanged, this, [this, receiver](bool active) {
         qCDebug(VideoManagerLog) << "Video" << receiver->name() << "decoding changed, active:" << (active ? "yes" : "no");
-        if (!receiver->isThermal()) {
+        if (receiver->name() == QStringLiteral("videoContent")) {
             _decoding = active;
             emit decodingChanged();
         }
@@ -757,7 +819,7 @@ void VideoManager::_initVideoReceiver(VideoReceiver *receiver, QQuickWindow *win
 
     (void) connect(receiver, &VideoReceiver::recordingChanged, this, [this, receiver](bool active) {
         qCDebug(VideoManagerLog) << "Video" << receiver->name() << "recording changed, active:" << (active ? "yes" : "no");
-        if (!receiver->isThermal()) {
+        if (receiver->name() == QStringLiteral("videoContent")) {
             _recording = active;
             if (!active) {
                 _subtitleWriter->stopCapturingTelemetry();
@@ -768,14 +830,14 @@ void VideoManager::_initVideoReceiver(VideoReceiver *receiver, QQuickWindow *win
 
     (void) connect(receiver, &VideoReceiver::recordingStarted, this, [this, receiver](const QString &filename) {
         qCDebug(VideoManagerLog) << "Video" << receiver->name() << "recording started";
-        if (!receiver->isThermal()) {
+        if (receiver->name() == QStringLiteral("videoContent")) {
             _subtitleWriter->startCapturingTelemetry(filename, videoSize());
         }
     });
 
     (void) connect(receiver, &VideoReceiver::videoSizeChanged, this, [this, receiver](QSize size) {
         qCDebug(VideoManagerLog) << "Video" << receiver->name() << "resized. New resolution:" << size.width() << "x" << size.height();
-        if (!receiver->isThermal()) {
+        if (receiver->name() == QStringLiteral("videoContent")) {
             _videoSize = size;
             emit videoSizeChanged();
         }

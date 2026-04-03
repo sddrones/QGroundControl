@@ -39,7 +39,7 @@ Item {
     property var _telemetryCache: ({})
     property bool _telemetryCacheValid: false
     // For debugging: disable OnlyDigital JSON sending (TX) while keeping RX/apply active.
-    property bool _udpTxEnabled: true
+    property bool _udpTxEnabled: false
     property string _udpTxHost: "127.0.0.1"
     property int _udpTxPort: 5601
     property int _udpTxLogEveryN: 1

@@ -101,48 +101,77 @@ Item {
         }
         Component {
             id: videoBackgroundComponent
-            QGCVideoBackground {
-                id:             videoContent
-                objectName:     "videoContent"
+            Item {
+                id: videoBackgroundRoot
+                anchors.fill: parent
 
-                Connections {
-                    target: QGroundControl.videoManager
-                    function onImageFileChanged(filename) {
-                        videoContent.grabToImage(function(result) {
-                            if (!result.saveToFile(filename)) {
-                                console.error('Error capturing video frame');
-                            }
-                        });
+                QGCVideoBackground {
+                    id:             videoContent
+                    objectName:     "videoContent"
+                    anchors.fill:   parent
+
+                    Connections {
+                        target: QGroundControl.videoManager
+                        function onImageFileChanged(filename) {
+                            videoContent.grabToImage(function(result) {
+                                if (!result.saveToFile(filename)) {
+                                    console.error('Error capturing video frame');
+                                }
+                            });
+                        }
+                    }
+
+                    Rectangle {
+                        color:  Qt.rgba(1,1,1,0.5)
+                        height: parent.height
+                        width:  1
+                        x:      parent.width * 0.33
+                        visible: _showGrid && !QGroundControl.videoManager.fullScreen
+                    }
+                    Rectangle {
+                        color:  Qt.rgba(1,1,1,0.5)
+                        height: parent.height
+                        width:  1
+                        x:      parent.width * 0.66
+                        visible: _showGrid && !QGroundControl.videoManager.fullScreen
+                    }
+                    Rectangle {
+                        color:  Qt.rgba(1,1,1,0.5)
+                        width:  parent.width
+                        height: 1
+                        y:      parent.height * 0.33
+                        visible: _showGrid && !QGroundControl.videoManager.fullScreen
+                    }
+                    Rectangle {
+                        color:  Qt.rgba(1,1,1,0.5)
+                        width:  parent.width
+                        height: 1
+                        y:      parent.height * 0.66
+                        visible: _showGrid && !QGroundControl.videoManager.fullScreen
                     }
                 }
 
-                Rectangle {
-                    color:  Qt.rgba(1,1,1,0.5)
-                    height: parent.height
-                    width:  1
-                    x:      parent.width * 0.33
-                    visible: _showGrid && !QGroundControl.videoManager.fullScreen
-                }
-                Rectangle {
-                    color:  Qt.rgba(1,1,1,0.5)
-                    height: parent.height
-                    width:  1
-                    x:      parent.width * 0.66
-                    visible: _showGrid && !QGroundControl.videoManager.fullScreen
-                }
-                Rectangle {
-                    color:  Qt.rgba(1,1,1,0.5)
-                    width:  parent.width
-                    height: 1
-                    y:      parent.height * 0.33
-                    visible: _showGrid && !QGroundControl.videoManager.fullScreen
-                }
-                Rectangle {
-                    color:  Qt.rgba(1,1,1,0.5)
-                    width:  parent.width
-                    height: 1
-                    y:      parent.height * 0.66
-                    visible: _showGrid && !QGroundControl.videoManager.fullScreen
+                // Extra small UDP H264 preview stream overlay (listening on local port 5700).
+                // Drawn in top-left corner of the main displayed video frame.
+                Item {
+                    id: udpOverlayFrame
+                    width:  320
+                    height: 320
+                    anchors.top:  parent.top
+                    anchors.left: parent.left
+                    clip: true
+                    z: 20
+                    visible: (QGroundControl.settingsManager.videoSettings.showVehicleTelemetryOverlay
+                                  ? QGroundControl.settingsManager.videoSettings.showVehicleTelemetryOverlay.rawValue
+                                  : false)
+                              && QGroundControl.videoManager.gstreamerEnabled
+                              && QGroundControl.videoManager.decoding
+
+                    QGCVideoBackground {
+                        id:           udpOverlayVideo
+                        objectName:   "udpOverlayVideo"
+                        anchors.fill: parent
+                    }
                 }
             }
         }
