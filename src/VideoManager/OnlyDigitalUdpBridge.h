@@ -8,7 +8,7 @@ class QUdpSocket;
 /// A simple UDP bridge for OnlyDigital JSON telemetry.
 ///
 /// - Receives UDP datagrams on a local port (default 5601)
-/// - Parses JSON and filters out out-of-order packets by timestampUnixMs
+/// - Parses JSON and keeps the latest valid payload in receive order
 /// - Exposes the latest valid JSON payload
 /// - Can also send JSON to a target host/port (default 127.0.0.1:5601)
 class OnlyDigitalUdpBridge : public QObject

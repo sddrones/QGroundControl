@@ -5,6 +5,7 @@
 #include <QtCore/QJsonValue>
 #include <QtCore/QLoggingCategory>
 #include <QtCore/QByteArray>
+#include <QtCore/QDateTime>
 #include <QtNetwork/QUdpSocket>
 #include <QtNetwork/QAbstractSocket>
 #include <QtNetwork/QHostAddress>
@@ -96,20 +97,16 @@ void OnlyDigitalUdpBridge::_readPendingDatagrams()
 
         const QJsonObject obj = doc.object();
         const QJsonValue tsVal = obj.value(QStringLiteral("timestampUnixMs"));
-        // timestampUnixMs can be numeric (preferred) or string.
-
         qint64 ts = 0;
         if (tsVal.isDouble()) {
             ts = static_cast<qint64>(tsVal.toDouble());
         } else if (tsVal.isString()) {
             ts = tsVal.toString().toLongLong();
         }
-
+        // New OSD packets may omit timestampUnixMs entirely. Keep the payload
+        // in receive order and stamp with local receive time for freshness checks.
         if (ts <= 0) {
-            continue;
-        }
-        if (ts <= _latestTimestampUnixMs) {
-            continue; // drop out-of-order/duplicate
+            ts = QDateTime::currentMSecsSinceEpoch();
         }
 
         _latestTimestampUnixMs = ts;

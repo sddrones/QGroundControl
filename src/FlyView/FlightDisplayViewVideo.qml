@@ -151,6 +151,34 @@ Item {
                     }
                 }
 
+                Canvas {
+                    id: videoDiagonalLines
+                    anchors.fill: parent
+                    visible: width > 0 && height > 0
+                    z: 10
+                    onWidthChanged: requestPaint()
+                    onHeightChanged: requestPaint()
+                    onVisibleChanged: if (visible) { requestPaint() }
+                    onPaint: {
+                        var ctx = getContext("2d")
+                        ctx.clearRect(0, 0, width, height)
+                        ctx.strokeStyle = "#2EA7FF"
+                        ctx.lineWidth = 2
+                        var maxX = Math.max(0, width - 1)
+                        var maxY = Math.max(0, height - 1)
+
+                        ctx.beginPath()
+                        ctx.moveTo(0, 0)
+                        ctx.lineTo(maxX, maxY)
+                        ctx.stroke()
+
+                        ctx.beginPath()
+                        ctx.moveTo(maxX, 0)
+                        ctx.lineTo(0, maxY)
+                        ctx.stroke()
+                    }
+                }
+
                 // Extra small UDP H264 preview stream overlay (listening on local port 5700).
                 // Drawn in top-left corner of the main displayed video frame.
                 Item {

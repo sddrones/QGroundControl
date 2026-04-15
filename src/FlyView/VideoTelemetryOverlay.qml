@@ -28,7 +28,7 @@ Item {
             batteryVoltageCurrent: "0.0V 0.0A",
             gpsCount: "0",
             gpsAccuracy: "0.0m",
-            linkTransport: "WIFI",
+            linkTransport: "FIBER",
             rcFmPercent: "FM 100%",
             flightTime: "00:00:00",
             waypointDistanceAndIndex: "0m →0",
@@ -47,6 +47,7 @@ Item {
     property bool _udpRxEnabled: true
     property int _udpRxPort: 5601
     property int _udpFreshWindowMs: 500
+    property bool _udpRxLogJsonEnabled: true
     property double _udpLastAppliedTimestampUnixMs: 0
     property string _onlyDigitalLastJsonApplied: ""
     // OnlyDigital: before the first successfully applied UDP packet,
@@ -54,6 +55,27 @@ Item {
     property bool _onlyDigitalEverReceived: false
     property int _udpRxPktCounter: 0
     property int _udpRxLogEveryN: 10
+    property string _defaultZoomFactorText: "1"
+    property string _defaultVideoRotateDegText: "7"
+    property bool _centerCrossValid: false
+    property real _centerCrossX: 0
+    property real _centerCrossY: 0
+    property int _hitStateValue: 0
+    property bool _primaryTargetValid: false
+    property real _primaryTargetX: 0
+    property real _primaryTargetY: 0
+    property real _primaryTargetW: 0
+    property real _primaryTargetH: 0
+    property bool _secondaryTargetValid: false
+    property real _secondaryTargetX: 0
+    property real _secondaryTargetY: 0
+    property real _secondaryTargetW: 0
+    property real _secondaryTargetH: 0
+    property bool _tcrValid: false
+    property real _tcrX: 0
+    property real _tcrY: 0
+    property real _tcrW: 0
+    property real _tcrH: 0
     property var _simState: ({
             gs: 16.0,
             alt: 120.0,
@@ -211,6 +233,9 @@ Item {
                 return
             }
             _onlyDigitalLastJsonApplied = jsonStr
+            if (_udpRxLogJsonEnabled) {
+                console.warn("OnlyDigital UDP RX JSON:", jsonStr)
+            }
 
             var obj = JSON.parse(jsonStr)
             var updated = _applyOnlyDigitalTelemetry(obj)
@@ -232,27 +257,12 @@ Item {
     }
 
     // Build OnlyDigital JSON payload from simulated state.
-    // Field names and units follow the OnlyDigital JSON telemetry draft specification.
-    function _buildOnlyDigitalJson(s, phase, leftMode, flightModeStr, scSlot, lockReady, lockEngaged, aiEnabled, hitState, aiStatus) {
-        var headingDeg = Math.round(_clamp(s.heading, 0.0, 359.9))
-        var headingCdeg = Math.round(headingDeg * 100) // centidegrees
-
-        var batteryRemaining = Math.round(_clamp(s.batteryPct, 0.0, 100.0))
-        var voltageBattery_mV = Math.round(_clamp(s.volt, 0.0, 1000.0) * 1000.0) // V -> mV
-        var currentBattery_cA = Math.round(_clamp(s.amp, 0.0, 10000.0) * 100.0) // A -> cA (0.01A)
-
-        var satellitesVisible = Math.round(_clamp(s.gpsCount, 0.0, 255.0))
-        var positionAccuracy_m = s.gpsAcc
-
+    // Field names follow doc/20260330_OnlyDigital_JSON_telemetry_spec.plan.md.
+    function _buildOnlyDigitalJson(s, leftMode, scSlot, hitState, aiStatus) {
         var wpIndexInt = Math.round(s.wpIndex)
-        var waypointDistance_dm = Math.round(_clamp(s.wpDist, 0.0, 100000.0) * 10000.0) // km -> dm (1km=10000dm)
-
+        var wpDistanceM = _clamp(s.wpDist, 0.0, 100000.0) * 1000.0 // km -> m
+        var wpDistanceDm = Math.round(wpDistanceM * 10.0)
         var totalArmTimeMs = Math.round(Math.max(0, s.flightSec) * 1000.0)
-        var timeSinceArmInAirMs = totalArmTimeMs
-
-        var rssi = Math.round(_clamp(s.rcFm, 0.0, 100.0))
-
-        var yawRad = headingDeg * (Math.PI / 180.0)
 
         function _sbValueFromLeftMode(m) {
             if (m === "HOLD") { return 1 }
@@ -261,72 +271,28 @@ Item {
         }
 
         return {
-            schemaVersion: "1.0.0",
-            timestampUnixMs: Date.now(),
-            osdContext: { osdType: "OnlyDigital" },
-            vfrHud: {
-                airSpeed: 0.0,
-                groundSpeed: s.gs,
-                heading: headingDeg,
-                throttle: 0,
-                alt: s.alt,
-                climb: 0.0
-            },
-            globalPosition: {
-                lat: 0,
-                lon: 0,
-                alt: Math.round(s.alt * 1000.0),
-                rel_alt: Math.round(s.alt * 1000.0),
-                vx: 0,
-                vy: 0,
-                vz: 0,
-                heading: headingCdeg
-            },
-            battery: {
-                voltageBattery: voltageBattery_mV,
-                currentBattery: currentBattery_cA,
-                batteryRemaining: batteryRemaining
-            },
-            gps: {
-                satellitesVisible: satellitesVisible,
-                positionAccuracy: positionAccuracy_m,
-                groundSpeed: s.gs
-            },
-            heartbeat: {
-                armed: true,
-                flightMode: flightModeStr,
-                baseMode: 0,
-                customMode: 0,
-                systemStatus: 0,
-                systemId: 1,
-                compId: 1
-            },
-            mission: {
-                currentWaypoint: wpIndexInt,
-                waypointDistance: waypointDistance_dm
-            },
-            arm: {
-                totalArmTimeMs: totalArmTimeMs,
-                timeSinceArmInAirMs: timeSinceArmInAirMs
-            },
-            radio: {
-                rssi: rssi
-            },
-            switches: {
-                sbValue: _sbValueFromLeftMode(leftMode),
-                scValue: Math.round(_clamp(scSlot, 0, 2))
-            },
-            hitState: hitState,
-            aiStatus: aiStatus,
-            attitude: {
-                pitch: 0.0,
-                roll: 0.0,
-                yaw: yawRad,
-                pitchSpeed: 0.0,
-                rollSpeed: 0.0,
-                yawSpeed: 0.0
-            },
-            objectIndex: "01"
+            gs: Number(_clamp(s.gs, 0.0, 1000.0).toFixed(1)),
+            alt: Number(_clamp(s.alt, -1000.0, 100000.0).toFixed(1)),
+            hdg: Number(_wrap360(s.heading).toFixed(1)),
+            gsi: Math.round(_clamp(s.gs, 0.0, 1000.0)),
+            ali: Math.round(_clamp(s.alt, -1000.0, 100000.0)),
+            bat: Math.round(_clamp(s.batteryPct, 0.0, 100.0)),
+            bv: Number(_clamp(s.volt, 0.0, 1000.0).toFixed(1)),
+            ba: Number(_clamp(s.amp, 0.0, 10000.0).toFixed(1)),
+            sat: Math.round(_clamp(s.gpsCount, 0.0, 255.0)),
+            acc: Number(_clamp(s.gpsAcc, 0.0, 999.9).toFixed(1)),
+            armMs: totalArmTimeMs,
+            wp: wpIndexInt,
+            wpDm: wpDistanceDm,
+            rssi: Math.round(_clamp(s.rcFm, 0.0, 100.0)),
+            sb: _sbValueFromLeftMode(leftMode),
+            sc: Math.round(_clamp(scSlot, 1, 3)),
+            hit: hitState,
+            ai: aiStatus,
+            // Simulated target rectangles for local loopback testing.
+            pt: [812, 436, 96, 72],
+            st: [1020, 458, 88, 66],
+            cc: [960, 540]
         }
     }
 
@@ -366,83 +332,73 @@ Item {
             return false
         }
         try {
-            var rxTs = Number(obj.timestampUnixMs)
-            if (isFinite(rxTs)) {
-                _udpLastAppliedTimestampUnixMs = rxTs
-            }
-            var vfr = obj.vfrHud || {}
-            var headingDeg = Number(vfr.heading)
-            if (!isFinite(headingDeg)) {
-                headingDeg = 0
-            }
+            _udpLastAppliedTimestampUnixMs = Date.now()
 
-            var gs = Number(vfr.groundSpeed)
+            var gs = Number(obj.gs)
             if (!isFinite(gs)) {
                 gs = _simState.gs
             }
 
-            var alt = Number(vfr.alt)
+            var alt = Number(obj.alt)
             if (!isFinite(alt)) {
                 alt = _simState.alt
             }
 
-            var battery = obj.battery || {}
-            var batteryRemaining = Number(battery.batteryRemaining)
+            var headingDeg = Number(obj.hdg)
+            if (!isFinite(headingDeg)) {
+                headingDeg = _simState.heading
+            }
+            headingDeg = _wrap360(headingDeg)
+
+            var batteryRemaining = Number(obj.bat)
             if (!isFinite(batteryRemaining)) {
                 batteryRemaining = _simState.batteryPct
             }
             batteryRemaining = Math.round(_clamp(batteryRemaining, 0.0, 100.0))
 
-            var voltageBattery_mV = Number(battery.voltageBattery)
-            var currentBattery_cA = Number(battery.currentBattery)
-
-            var volt = (isFinite(voltageBattery_mV) && voltageBattery_mV !== 65535) ? (voltageBattery_mV / 1000.0) : NaN
-            var amp = (isFinite(currentBattery_cA) && currentBattery_cA !== -1) ? (currentBattery_cA / 100.0) : NaN
+            var volt = Number(obj.bv)
+            var amp = Number(obj.ba)
 
             var batteryVoltageCurrentStr = "--V --A"
             if (isFinite(volt) && isFinite(amp)) {
                 batteryVoltageCurrentStr = _fmt1(volt) + "V " + _fmt1(amp) + "A"
             }
 
-            var gps = obj.gps || {}
-            var gpsCountVal = Number(gps.satellitesVisible)
+            var gpsCountVal = Number(obj.sat)
             if (!isFinite(gpsCountVal)) {
                 gpsCountVal = _simState.gpsCount
             }
             var gpsCountInt = Math.round(gpsCountVal)
 
-            var gpsAccVal = Number(gps.positionAccuracy)
+            var gpsAccVal = Number(obj.acc)
             if (!isFinite(gpsAccVal)) {
                 gpsAccVal = _simState.gpsAcc
             }
             var gpsAccuracyStr = _fmt1(gpsAccVal) + "m"
 
-            var radio = obj.radio || {}
-            var rssiVal = Number(radio.rssi)
-            if (!isFinite(rssiVal)) {
-                rssiVal = 0
+            var rssiVal = Number(obj.rssi)
+            var rcFmPercentStr = (_telemetryCache && _telemetryCache.rcFmPercent !== undefined) ? _telemetryCache.rcFmPercent : "FM --%"
+            if (isFinite(rssiVal)) {
+                rssiVal = _clamp(rssiVal, 0.0, 100.0)
+                var rssiInt = Math.round(rssiVal)
+                rcFmPercentStr = "FM " + rssiInt + "%"
             }
-            rssiVal = _clamp(rssiVal, 0.0, 100.0)
-            var rssiInt = Math.round(rssiVal)
-            var rcFmPercentStr = "FM " + rssiInt + "%"
 
-            var arm = obj.arm || {}
-            var totalArmTimeMs = Number(arm.totalArmTimeMs)
+            var totalArmTimeMs = Number(obj.armMs)
             if (!isFinite(totalArmTimeMs)) {
                 totalArmTimeMs = 0
             }
             var flightTimeStr = _formatFlightTime(totalArmTimeMs / 1000.0)
 
-            var mission = obj.mission || {}
-            var wpIndexVal = Number(mission.currentWaypoint)
+            var wpIndexVal = Number(obj.wp)
             if (!isFinite(wpIndexVal)) {
                 wpIndexVal = _simState.wpIndex
             }
             var wpIndexInt = Math.round(wpIndexVal)
 
-            var wpDistDm = Number(mission.waypointDistance)
+            var wpDistDm = Number(obj.wpDm)
             if (!isFinite(wpDistDm)) {
-                wpDistDm = _simState.wpDist * 10000.0
+                wpDistDm = _simState.wpDist * 1000.0 * 10.0
             }
             var wpDistM = wpDistDm / 10.0
             var distanceDisplayStr = ""
@@ -455,46 +411,119 @@ Item {
             var waypointDistanceAndIndexStr = distanceDisplayStr + " →" + String(wpIndexInt)
             var distanceToNextWPStr = distanceDisplayStr
 
-            var switches = obj.switches || {}
-            var sbValue = Number(switches.sbValue)
-            var scValue = Number(switches.scValue)
+            var sbValue = Number(obj.sb)
+            var scValue = Number(obj.sc)
 
             var leftModeStr = "HOLD"
             if (isFinite(sbValue)) {
-                if (sbValue <= 1) { leftModeStr = "HOLD" }
+                if (sbValue === 1) { leftModeStr = "HOLD" }
                 else if (sbValue === 2) { leftModeStr = "LUN1" }
-                else { leftModeStr = "LUN2" }
+                else if (sbValue === 3) { leftModeStr = "LUN2" }
             }
 
-            var hb = obj.heartbeat || {}
-            var fmRaw = String(hb.flightMode !== undefined ? hb.flightMode : "LOIT").trim().toUpperCase()
-            var allowedFm = { "ALTH": true, "LOIT": true, "STAB": true, "RTL": true }
-            var rightModeStr = allowedFm[fmRaw] ? fmRaw : "LOIT"
+            var rightModeMap = [ "ALTH", "LOIT", "RTL" ]
+            var rightModeStr = "LOIT"
 
-            var scSlot = 1
+            var scSlot = 2
             if (isFinite(scValue)) {
-                scSlot = Math.round(_clamp(scValue, 0, 2))
+                scSlot = Math.round(_clamp(scValue, 1, 3))
             }
             var rightModeSlotStr = String(scSlot)
+            rightModeStr = rightModeMap[scSlot - 1]
 
-            var hitStateVal = Number(obj.hitState)
+            var fmodeRaw = (obj.fmode !== undefined && obj.fmode !== null) ? String(obj.fmode).trim().toUpperCase() : ""
+            if (fmodeRaw.length > 0) {
+                rightModeStr = fmodeRaw
+            }
+
+            var hitStateVal = Number(obj.hit)
             if (!isFinite(hitStateVal)) {
                 hitStateVal = 0
             }
+            _hitStateValue = Math.round(_clamp(hitStateVal, 0, 2))
             var lockReadyStr = hitStateVal >= 1 ? "1" : "0"
             var lockEngagedStr = hitStateVal >= 2 ? "1" : "0"
 
-            var aiStatusVal = Number(obj.aiStatus)
+            var aiStatusVal = Number(obj.ai)
             if (!isFinite(aiStatusVal)) {
                 aiStatusVal = 0
             }
             var aiEnabledStr = aiStatusVal >= 1 ? "1" : "0"
 
-            var objectIndexStr = String(obj.objectIndex !== undefined ? obj.objectIndex : "01")
+            var cc = obj.cc
+            var ccX = NaN
+            var ccY = NaN
+            if (cc && cc.length !== undefined && cc.length >= 2) {
+                ccX = Number(cc[0])
+                ccY = Number(cc[1])
+            }
+            _centerCrossValid = isFinite(ccX) && isFinite(ccY)
+            if (_centerCrossValid) {
+                _centerCrossX = ccX
+                _centerCrossY = ccY
+            }
 
-            // zoomFactor / videoRotateDeg not present in the doc; keep from current simulation state.
-            var zoomFactorStr = _simState.zoom.toFixed(1)
-            var videoRotateDegStr = _simState.videoRot.toFixed(1)
+            var pt = obj.pt
+            var ptX = NaN
+            var ptY = NaN
+            var ptW = NaN
+            var ptH = NaN
+            if (pt && pt.length !== undefined && pt.length >= 4) {
+                ptX = Number(pt[0])
+                ptY = Number(pt[1])
+                ptW = Number(pt[2])
+                ptH = Number(pt[3])
+            }
+            _primaryTargetValid = isFinite(ptX) && isFinite(ptY) && isFinite(ptW) && isFinite(ptH) && ptW > 0 && ptH > 0
+            if (_primaryTargetValid) {
+                _primaryTargetX = ptX
+                _primaryTargetY = ptY
+                _primaryTargetW = ptW
+                _primaryTargetH = ptH
+            }
+
+            var st = obj.st
+            var stX = NaN
+            var stY = NaN
+            var stW = NaN
+            var stH = NaN
+            if (st && st.length !== undefined && st.length >= 4) {
+                stX = Number(st[0])
+                stY = Number(st[1])
+                stW = Number(st[2])
+                stH = Number(st[3])
+            }
+            _secondaryTargetValid = isFinite(stX) && isFinite(stY) && isFinite(stW) && isFinite(stH) && stW > 0 && stH > 0
+            if (_secondaryTargetValid) {
+                _secondaryTargetX = stX
+                _secondaryTargetY = stY
+                _secondaryTargetW = stW
+                _secondaryTargetH = stH
+            }
+
+            var tcr = obj.tcr
+            var tcrX = NaN
+            var tcrY = NaN
+            var tcrW = NaN
+            var tcrH = NaN
+            if (tcr && tcr.length !== undefined && tcr.length >= 4) {
+                tcrX = Number(tcr[0])
+                tcrY = Number(tcr[1])
+                tcrW = Number(tcr[2])
+                tcrH = Number(tcr[3])
+            }
+            _tcrValid = isFinite(tcrX) && isFinite(tcrY) && isFinite(tcrW) && isFinite(tcrH) && tcrW > 0 && tcrH > 0
+            if (_tcrValid) {
+                _tcrX = tcrX
+                _tcrY = tcrY
+                _tcrW = tcrW
+                _tcrH = tcrH
+            }
+
+            // zoomFactor / videoRotateDeg are currently not provided by JSON.
+            // Keep fixed defaults for OSD display.
+            var zoomFactorStr = _defaultZoomFactorText
+            var videoRotateDegStr = _defaultVideoRotateDegText
 
             _telemetryCache = {
                 groundSpeed: _fmt1(gs) + "m/s",
@@ -503,7 +532,7 @@ Item {
                 batteryVoltageCurrent: batteryVoltageCurrentStr,
                 gpsCount: String(gpsCountInt),
                 gpsAccuracy: gpsAccuracyStr,
-                linkTransport: "WIFI",
+                linkTransport: "FIBER",
                 rcFmPercent: rcFmPercentStr,
                 flightTime: flightTimeStr,
                 missionItemIndex: String(wpIndexInt),
@@ -516,7 +545,7 @@ Item {
                 rightMode: rightModeStr,
                 rightModeSlot: rightModeSlotStr,
                 lockText: "SEEKR",
-                vehicleIndex: objectIndexStr,
+                vehicleIndex: "01",
                 aiText: "AI",
                 lockReady: lockReadyStr,
                 lockEngaged: lockEngagedStr,
@@ -574,12 +603,8 @@ Item {
         var phase = Math.floor(s.flightSec) % 9
 
         _simState = s
-        var wpIndexInt = Math.round(s.wpIndex)
-        var gpsCountInt = Math.round(s.gpsCount)
         var leftMode = (phase < 3) ? "HOLD" : ((phase < 6) ? "LUN1" : "LUN2")
-        var fmList = ["ALTH", "LOIT", "STAB", "RTL"]
-        var flightModeStr = fmList[phase % 4]
-        var scSlot = phase % 3
+        var scSlot = (phase % 3) + 1
         var lockReady = phase >= 2
         var lockEngaged = phase >= 4
         var aiEnabled = phase >= 6
@@ -600,7 +625,7 @@ Item {
         // This enables external programs to consume the same data stream.
         var hitState = lockEngaged ? 2 : (lockReady ? 1 : 0)
         var aiStatus = aiEnabled ? 1 : 0
-        var onlyDigitalJson = _buildOnlyDigitalJson(s, phase, leftMode, flightModeStr, scSlot, lockReady, lockEngaged, aiEnabled, hitState, aiStatus)
+        var onlyDigitalJson = _buildOnlyDigitalJson(s, leftMode, scSlot, hitState, aiStatus)
         _udpTxOnlyDigital(onlyDigitalJson)
     }
 
@@ -756,7 +781,7 @@ Item {
                 if (QGroundControl.videoManager.telemetryLinkTransportLabel) {
                     return QGroundControl.videoManager.telemetryLinkTransportLabel(v)
                 }
-                return "WIFI"
+                return "FIBER"
             }
             return _mock.linkTransport
         case "rcFmPercent":
@@ -826,9 +851,9 @@ Item {
         case "aiEnabled":
             return "0"
         case "zoomFactor":
-            return "1.5"
+            return _defaultZoomFactorText
         case "videoRotateDeg":
-            return "7.5"
+            return _defaultVideoRotateDegText
         default:
             return ""
         }
@@ -859,6 +884,7 @@ Item {
 
             delegate: Item {
                 id: osdBlock
+                z: 100
                 // Hide everything until the first valid OnlyDigital UDP packet is applied.
                 visible: root._onlyDigitalEverReceived
                 property var cfg: root._items[index]
@@ -910,13 +936,13 @@ Item {
                     if (isNaN(s)) {
                         return 1
                     }
-                    if (s < 0) {
+                    if (s < 1) {
                         return 0
                     }
-                    if (s > 2) {
+                    if (s > 3) {
                         return 2
                     }
-                    return s
+                    return s - 1
                 }
                 property string lockText: root.telemetryValue("lockText")
                 property string vehicleIndexText: root.telemetryValue("vehicleIndex")
@@ -1423,6 +1449,83 @@ Item {
                     }
                 }
             }
+        }
+
+        Item {
+            id: centerCross
+            visible: root._onlyDigitalEverReceived
+                     && root._telemetryCacheValid
+                     && root._centerCrossValid
+                     && root._refW > 0
+                     && root._refH > 0
+            width: 28 * root._uniformScale
+            height: 28 * root._uniformScale
+            x: root._innerX + root._centerCrossX * root._uniformScale - width * 0.5
+            y: root._innerY + root._centerCrossY * root._uniformScale - height * 0.5
+
+            Rectangle {
+                anchors.centerIn: parent
+                width: parent.width
+                height: Math.max(2, 2 * root._uniformScale)
+                color: "#2EA7FF"
+                radius: height / 2
+            }
+
+            Rectangle {
+                anchors.centerIn: parent
+                width: Math.max(2, 2 * root._uniformScale)
+                height: parent.height
+                color: "#2EA7FF"
+                radius: width / 2
+            }
+        }
+
+        Rectangle {
+            id: primaryTargetRect
+            visible: root._onlyDigitalEverReceived
+                     && root._telemetryCacheValid
+                     && root._primaryTargetValid
+                     && root._hitStateValue === 2
+                     && root._refW > 0
+                     && root._refH > 0
+            x: root._innerX + root._primaryTargetX * root._uniformScale
+            y: root._innerY + root._primaryTargetY * root._uniformScale
+            width: root._primaryTargetW * root._uniformScale
+            height: root._primaryTargetH * root._uniformScale
+            color: "transparent"
+            border.color: "#FF0000"
+            border.width: 2
+        }
+
+        Rectangle {
+            id: secondaryTargetRect
+            visible: root._onlyDigitalEverReceived
+                     && root._secondaryTargetValid
+                     && root._refW > 0
+                     && root._refH > 0
+            x: root._innerX + root._secondaryTargetX * root._uniformScale
+            y: root._innerY + root._secondaryTargetY * root._uniformScale
+            width: root._secondaryTargetW * root._uniformScale
+            height: root._secondaryTargetH * root._uniformScale
+            color: "transparent"
+            border.color: "#00FF00"
+            border.width: 2
+        }
+
+        Rectangle {
+            id: tcrRect
+            visible: root._onlyDigitalEverReceived
+                     && root._tcrValid
+                     && root._refW > 0
+                     && root._refH > 0
+            z: 1
+            x: root._innerX + root._tcrX * root._uniformScale
+            y: root._innerY + root._tcrY * root._uniformScale
+            width: root._tcrW * root._uniformScale
+            height: root._tcrH * root._uniformScale
+            color: "transparent"
+            border.color: "#2EA7FF"
+            border.width: 2
         }
     }
 }
