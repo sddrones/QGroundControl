@@ -216,16 +216,8 @@ Item {
         return pad2(h) + ":" + pad2(m) + ":" + pad2(r)
     }
 
-    // Placeholder: later this should bind/read UDP telemetry from local port 5601.
-    // Intentionally left empty per current requirement.
-    function _pollLocal5601Telemetry() {
-        // Prefer UDP-provided JSON via C++ bridge exposed on VideoManager.
+    function _consumeLatestOnlyDigitalJson(jsonStr) {
         try {
-            var vm = QGroundControl && QGroundControl.videoManager ? QGroundControl.videoManager : null
-            if (!vm || vm.onlyDigitalLatestJson === undefined) {
-                return
-            }
-            var jsonStr = vm.onlyDigitalLatestJson
             if (!jsonStr || jsonStr.length === 0) {
                 return
             }
@@ -243,6 +235,19 @@ Item {
                 _telemetryCacheValid = true
                 _onlyDigitalEverReceived = true
             }
+        } catch (e) {
+            console.warn("OnlyDigital UDP RX poll failed:", e)
+        }
+    }
+
+    // Poll fallback path (kept for compatibility); primary path is signal-driven consumption.
+    function _pollLocal5601Telemetry() {
+        try {
+            var vm = QGroundControl && QGroundControl.videoManager ? QGroundControl.videoManager : null
+            if (!vm || vm.onlyDigitalLatestJson === undefined) {
+                return
+            }
+            _consumeLatestOnlyDigitalJson(vm.onlyDigitalLatestJson)
         } catch (e) {
             console.warn("OnlyDigital UDP RX poll failed:", e)
         }
@@ -615,11 +620,8 @@ Item {
         var rRot = _updateLinear(s.videoRot, 0.0, 15.0, 0.07, s.dr)
         s.videoRot = rRot.value; s.dr = rRot.dir
 
-        // When UDP is not fresh, we no longer update the OSD cache from simulated values.
-        // This makes the overlay depend strictly on UDP RX (via _applyOnlyDigitalTelemetry()).
-        if (!_udpIsFresh()) {
-            _telemetryCacheValid = false
-        }
+        // Keep last valid UDP values on screen even when packets jitter or pause briefly.
+        // Avoid transient fallback to defaults (which can look like sudden zeros).
 
         // UDP TX: OnlyDigital JSON from simulated state.
         // This enables external programs to consume the same data stream.
@@ -861,14 +863,20 @@ Item {
 
     Component.onCompleted: _reloadLayout()
 
-    Timer {
-        interval: 50
-        repeat: true
-        running: root._localTelemetryEnabled
-        onTriggered: {
-            root._pollLocal5601Telemetry()
-            root._updateSimulatedTelemetryCache()
+    Connections {
+        target: QGroundControl.videoManager
+        function onOnlyDigitalLatestJsonChanged() {
+            root._consumeLatestOnlyDigitalJson(QGroundControl.videoManager.onlyDigitalLatestJson)
         }
+    }
+
+    Timer {
+        // Simulation evolution and loopback TX are opt-in only.
+        // Keep disabled during normal real UDP OSD receive.
+        interval: 30
+        repeat: true
+        running: root._localTelemetryEnabled && root._udpTxEnabled
+        onTriggered: root._updateSimulatedTelemetryCache()
     }
 
     Item {

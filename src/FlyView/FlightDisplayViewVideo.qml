@@ -45,6 +45,12 @@ Item {
             fillMode:       Image.PreserveAspectCrop
             visible:        !(QGroundControl.videoManager.decoding)
 
+            // Use solid black placeholder background instead of image texture.
+            Rectangle {
+                anchors.fill: parent
+                color: "black"
+            }
+
             Rectangle {
                 anchors.centerIn:   parent
                 width:              noVideoLabel.contentWidth + ScreenTools.defaultFontPixelHeight
