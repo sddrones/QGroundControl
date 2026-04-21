@@ -143,7 +143,7 @@
         },
         {
             "id": "timeIcon",
-            "x": 1580,
+            "x": 1610,
             "y": 1000,
             "icon": "/qmlimages/time.svg",
             "iconSizeVideoPx": 70,
@@ -155,7 +155,7 @@
         },
         {
             "id": "flightTime",
-            "x": 1660,
+            "x": 1690,
             "y": 1000,
             "icon": "",
             "lines": ["{value}"],
@@ -165,7 +165,7 @@
         },
         {
             "id": "waypointDistanceAndIndex",
-            "x": 1660,
+            "x": 1690,
             "y": 1035,
             "icon": "",
             "lines": ["{value}"],
