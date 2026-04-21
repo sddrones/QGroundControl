@@ -29,7 +29,7 @@ Item {
             gpsCount: "0",
             gpsAccuracy: "0.0m",
             linkTransport: "FIBER",
-            rcFmPercent: "FM 100%",
+            rcFmPercent: "FM 100db",
             flightTime: "00:00:00",
             waypointDistanceAndIndex: "0m →0",
             heading: "0.0°"
@@ -382,11 +382,11 @@ Item {
             var gpsAccuracyStr = _fmt1(gpsAccVal) + "m"
 
             var rssiVal = Number(obj.rssi)
-            var rcFmPercentStr = (_telemetryCache && _telemetryCache.rcFmPercent !== undefined) ? _telemetryCache.rcFmPercent : "FM --%"
+            var rcFmPercentStr = (_telemetryCache && _telemetryCache.rcFmPercent !== undefined) ? _telemetryCache.rcFmPercent : "FM --db"
             if (isFinite(rssiVal)) {
                 rssiVal = _clamp(rssiVal, 0.0, 100.0)
                 var rssiInt = Math.round(rssiVal)
-                rcFmPercentStr = "FM " + rssiInt + "%"
+                rcFmPercentStr = "FM " + rssiInt + "db"
             }
 
             var totalArmTimeMs = Number(obj.armMs)
