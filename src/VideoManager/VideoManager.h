@@ -4,6 +4,8 @@
 #include <QtCore/QObject>
 #include <QtCore/QRunnable>
 #include <QtCore/QSize>
+#include <QtCore/QVariantList>
+#include <QtPositioning/QGeoCoordinate>
 #include <QtQmlIntegration/QtQmlIntegration>
 
 Q_DECLARE_LOGGING_CATEGORY(VideoManagerLog)
@@ -14,7 +16,9 @@ class SubtitleWriter;
 class Vehicle;
 class VideoReceiver;
 class VideoSettings;
+class StrikeSettings;
 class OnlyDigitalUdpBridge;
+class StrikeTargetUdpBridge;
 
 class VideoManager : public QObject
 {
@@ -45,6 +49,10 @@ class VideoManager : public QObject
 
     /// Latest OnlyDigital UDP JSON payload (timestampUnixMs filtered in C++)
     Q_PROPERTY(QString onlyDigitalLatestJson READ onlyDigitalLatestJson NOTIFY onlyDigitalLatestJsonChanged)
+    Q_PROPERTY(bool strikeTargetTrackingEnabled READ strikeTargetTrackingEnabled NOTIFY strikeTargetTrackingEnabledChanged)
+    Q_PROPERTY(QGeoCoordinate strikeTargetLatestCoordinate READ strikeTargetLatestCoordinate NOTIFY strikeTargetLatestCoordinateChanged)
+    Q_PROPERTY(QVariantList strikeTargetTrajectory READ strikeTargetTrajectory NOTIFY strikeTargetTrajectoryChanged)
+    Q_PROPERTY(QVariantList strikeTargetTrajectorySegments READ strikeTargetTrajectorySegments NOTIFY strikeTargetTrajectoryChanged)
 
 public:
     explicit VideoManager(QObject *parent = nullptr);
@@ -63,6 +71,7 @@ public:
     Q_INVOKABLE QString telemetryLinkTransportLabel(Vehicle *vehicle) const;
 
     Q_INVOKABLE void sendOnlyDigitalJson(const QString& jsonStr);
+    Q_INVOKABLE void clearStrikeTargetTrack();
 
     void init(QQuickWindow *mainWindow);
     void cleanup();
@@ -83,6 +92,10 @@ public:
     QString imageFile() const { return _imageFile; }
     QString uvcVideoSourceID() const { return _uvcVideoSourceID; }
     QString onlyDigitalLatestJson() const { return _onlyDigitalLatestJson; }
+    bool strikeTargetTrackingEnabled() const { return _strikeTargetTrackingEnabled; }
+    QGeoCoordinate strikeTargetLatestCoordinate() const { return _strikeTargetLatestCoordinate; }
+    QVariantList strikeTargetTrajectory() const { return _strikeTargetTrajectory; }
+    QVariantList strikeTargetTrajectorySegments() const { return _strikeTargetTrajectorySegments; }
     void setfullScreen(bool on);
     static bool gstreamerEnabled();
     static bool qtmultimediaEnabled();
@@ -105,11 +118,17 @@ signals:
     void videoSizeChanged();
 
     void onlyDigitalLatestJsonChanged();
+    void strikeTargetTrackingEnabledChanged();
+    void strikeTargetLatestCoordinateChanged();
+    void strikeTargetTrajectoryChanged();
+    void strikeTargetAppeared(const QString &targetId);
+    void strikeTargetDisappeared(const QString &targetId);
 
 private slots:
     void _communicationLostChanged(bool communicationLost);
     void _setActiveVehicle(Vehicle *vehicle);
     void _videoSourceChanged();
+    void _applyStrikeTargetSettings();
 
 private:
     void _initAfterQmlIsReady();
@@ -128,6 +147,7 @@ private:
 
     SubtitleWriter *_subtitleWriter = nullptr;
     VideoSettings *_videoSettings = nullptr;
+    StrikeSettings *_strikeSettings = nullptr;
 
     bool _initialized = false;
     bool _initAfterQmlIsReadyDone = false;
@@ -143,6 +163,11 @@ private:
 
     OnlyDigitalUdpBridge* _onlyDigitalUdpBridge = nullptr;
     QString _onlyDigitalLatestJson;
+    StrikeTargetUdpBridge *_strikeTargetUdpBridge = nullptr;
+    bool _strikeTargetTrackingEnabled = false;
+    QGeoCoordinate _strikeTargetLatestCoordinate;
+    QVariantList _strikeTargetTrajectory;
+    QVariantList _strikeTargetTrajectorySegments;
 };
 
 /*===========================================================================*/

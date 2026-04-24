@@ -5,13 +5,16 @@
 #include "QGCApplication.h"
 #include "QGCCameraManager.h"
 #include "QGCCorePlugin.h"
+#include "QGroundControlQmlGlobal.h"
 #include "QGCLoggingCategory.h"
 #include "SettingsManager.h"
 #include "SubtitleWriter.h"
 #include "Vehicle.h"
 #include "VideoReceiver.h"
 #include "VideoSettings.h"
+#include "StrikeSettings.h"
 #include "OnlyDigitalUdpBridge.h"
+#include "StrikeTargetUdpBridge.h"
 #include "LinkConfiguration.h"
 #include "VehicleLinkManager.h"
 #ifdef QGC_GST_STREAMING
@@ -33,6 +36,7 @@
 #include <QtQuick/QQuickItem>
 #include <QtQuick/QQuickWindow>
 #include <QtCore/QTimer>
+#include <cmath>
 
 QGC_LOGGING_CATEGORY(VideoManagerLog, "Video.VideoManager")
 
@@ -48,6 +52,7 @@ VideoManager::VideoManager(QObject *parent)
     : QObject(parent)
     , _subtitleWriter(new SubtitleWriter(this))
     , _videoSettings(SettingsManager::instance()->videoSettings())
+    , _strikeSettings(SettingsManager::instance()->strikeSettings())
 {
     qCDebug(VideoManagerLog) << this;
 
@@ -67,6 +72,62 @@ VideoManager::VideoManager(QObject *parent)
                 _onlyDigitalLatestJson = jsonStr;
                 emit onlyDigitalLatestJsonChanged();
             });
+
+    _strikeTargetUdpBridge = new StrikeTargetUdpBridge(this);
+    connect(_strikeTargetUdpBridge, &StrikeTargetUdpBridge::latestCoordinateChanged, this, [this]() {
+        _strikeTargetLatestCoordinate = _strikeTargetUdpBridge->latestCoordinate();
+        emit strikeTargetLatestCoordinateChanged();
+    });
+    connect(_strikeTargetUdpBridge, &StrikeTargetUdpBridge::trajectoryChanged, this, [this]() {
+        _strikeTargetTrajectory = _strikeTargetUdpBridge->trajectory();
+        _strikeTargetTrajectorySegments = _strikeTargetUdpBridge->trajectorySegments();
+        emit strikeTargetTrajectoryChanged();
+    });
+    connect(_strikeTargetUdpBridge, &StrikeTargetUdpBridge::targetAppeared, this, [this](const QString &targetId) {
+        QString appearMessage = QObject::tr("Target %1 appeared.").arg(targetId);
+
+        QGeoCoordinate from;
+        if (_activeVehicle && _activeVehicle->coordinate().isValid()) {
+            from = _activeVehicle->coordinate();
+        } else {
+            from = QGroundControlQmlGlobal::flightMapPosition();
+        }
+
+        const QGeoCoordinate to = _strikeTargetUdpBridge->latestCoordinate();
+        if (from.isValid() && to.isValid()) {
+            const double distanceKm = from.distanceTo(to) / 1000.0;
+            const double azimuth = std::fmod(from.azimuthTo(to) + 360.0, 360.0);
+            QString direction = QObject::tr("unknown direction");
+            if (azimuth >= 337.5 || azimuth < 22.5) {
+                direction = QObject::tr("north");
+            } else if (azimuth < 67.5) {
+                direction = QObject::tr("northeast");
+            } else if (azimuth < 112.5) {
+                direction = QObject::tr("east");
+            } else if (azimuth < 157.5) {
+                direction = QObject::tr("southeast");
+            } else if (azimuth < 202.5) {
+                direction = QObject::tr("south");
+            } else if (azimuth < 247.5) {
+                direction = QObject::tr("southwest");
+            } else if (azimuth < 292.5) {
+                direction = QObject::tr("west");
+            } else {
+                direction = QObject::tr("northwest");
+            }
+            appearMessage = QObject::tr("Target %1 appeared %3 km to the %2.")
+                                .arg(targetId)
+                                .arg(direction)
+                                .arg(QString::number(distanceKm, 'f', 2));
+        }
+
+        qgcApp()->showAppMessage(appearMessage);
+    });
+    connect(_strikeTargetUdpBridge, &StrikeTargetUdpBridge::targetAppeared, this, &VideoManager::strikeTargetAppeared);
+    connect(_strikeTargetUdpBridge, &StrikeTargetUdpBridge::targetDisappeared, this, [](const QString &targetId) {
+        qgcApp()->showAppMessage(QObject::tr("Target %1 disappeared.").arg(targetId));
+    });
+    connect(_strikeTargetUdpBridge, &StrikeTargetUdpBridge::targetDisappeared, this, &VideoManager::strikeTargetDisappeared);
 }
 
 VideoManager::~VideoManager()
@@ -113,9 +174,17 @@ void VideoManager::init(QQuickWindow *mainWindow)
 
         _restartAllVideos();
     });
+    (void) connect(_strikeSettings->targetTrackingEnabled(), &Fact::rawValueChanged, this, [this](const QVariant &) {
+        _applyStrikeTargetSettings();
+    });
+    (void) connect(_strikeSettings->targetUdpListenPort(), &Fact::rawValueChanged, this, [this](const QVariant &) {
+        _applyStrikeTargetSettings();
+    });
     (void) connect(MultiVehicleManager::instance(), &MultiVehicleManager::activeVehicleChanged, this, &VideoManager::_setActiveVehicle);
 
     (void) connect(this, &VideoManager::autoStreamConfiguredChanged, this, &VideoManager::_videoSourceChanged);
+
+    _applyStrikeTargetSettings();
 
     _mainWindow->scheduleRenderJob(new FinishVideoInitialization(), QQuickWindow::AfterSynchronizingStage);
 
@@ -927,6 +996,38 @@ void VideoManager::sendOnlyDigitalJson(const QString& jsonStr)
     }
 
     _onlyDigitalUdpBridge->sendOnlyDigitalJson(jsonStr);
+}
+
+void VideoManager::clearStrikeTargetTrack()
+{
+    if (!_strikeTargetUdpBridge) {
+        return;
+    }
+    _strikeTargetUdpBridge->clearTrack();
+}
+
+void VideoManager::_applyStrikeTargetSettings()
+{
+    if (!_strikeSettings || !_strikeTargetUdpBridge) {
+        return;
+    }
+
+    const bool enabled = _strikeSettings->targetTrackingEnabled()->rawValue().toBool();
+    const quint16 port = static_cast<quint16>(_strikeSettings->targetUdpListenPort()->rawValue().toUInt());
+
+    _strikeTargetUdpBridge->setListenPort(port);
+    _strikeTargetUdpBridge->setEnabled(enabled);
+
+    if (_strikeTargetTrackingEnabled != enabled) {
+        _strikeTargetTrackingEnabled = enabled;
+        emit strikeTargetTrackingEnabledChanged();
+    }
+
+    _strikeTargetLatestCoordinate = _strikeTargetUdpBridge->latestCoordinate();
+    _strikeTargetTrajectory = _strikeTargetUdpBridge->trajectory();
+    _strikeTargetTrajectorySegments = _strikeTargetUdpBridge->trajectorySegments();
+    emit strikeTargetLatestCoordinateChanged();
+    emit strikeTargetTrajectoryChanged();
 }
 
 QString VideoManager::telemetryLinkTransportLabel(Vehicle *vehicle) const

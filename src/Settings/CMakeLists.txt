@@ -47,6 +47,8 @@ target_sources(${CMAKE_PROJECT_NAME}
         SettingsGroup.h
         SettingsManager.cc
         SettingsManager.h
+        StrikeSettings.cc
+        StrikeSettings.h
         UnitsSettings.cc
         UnitsSettings.h
         VideoSettings.cc

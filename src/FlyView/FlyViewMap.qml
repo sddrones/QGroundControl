@@ -33,11 +33,97 @@ FlightMap {
     property real   _toolButtonTopMargin:       parent.height - mainWindow.height + (ScreenTools.defaultFontPixelHeight / 2)
     property real   _toolsMargin:               ScreenTools.defaultFontPixelWidth * 0.75
     property var    _flyViewSettings:           QGroundControl.settingsManager.flyViewSettings
+    property var    _videoManager:              QGroundControl.videoManager
     property bool   _keepMapCenteredOnVehicle:  _flyViewSettings.keepMapCenteredOnVehicle.rawValue
 
     property bool   _disableVehicleTracking:    false
     property bool   _keepVehicleCentered:       pipMode ? true : false
     property bool   _saveZoomLevelSetting:      true
+    property int    _strikeTailLayerCount:      6
+    property real   _strikeHeadingDeg:          _strikeHeadingFromTrajectory()
+    property real   _strikeDisplayOpacity:      1.0
+    property bool   _strikeHiddenAfterFade:     false
+
+    function _strikeTailSegmentPath(layerIndex, layerCount) {
+        const points = _videoManager.strikeTargetTrajectory
+        const count = points ? points.length : 0
+        if (count < 2 || layerCount <= 0) {
+            return []
+        }
+
+        const edges = count - 1
+        const startEdge = Math.floor((layerIndex * edges) / layerCount)
+        const endEdge = Math.floor(((layerIndex + 1) * edges) / layerCount)
+        if (endEdge <= startEdge) {
+            return []
+        }
+
+        const path = []
+        for (let i = startEdge; i <= endEdge; i++) {
+            path.push(points[i])
+        }
+        return path
+    }
+
+    function _strikeHeadingFromTrajectory() {
+        const points = _videoManager.strikeTargetTrajectory
+        const count = points ? points.length : 0
+        // First appearance points north.
+        if (count < 2) {
+            return 0.0
+        }
+
+        const a = points[count - 2]
+        const b = points[count - 1]
+        if (!a || !b || !a.isValid || !b.isValid) {
+            return 0.0
+        }
+
+        const lat1 = a.latitude * Math.PI / 180.0
+        const lat2 = b.latitude * Math.PI / 180.0
+        const dLon = (b.longitude - a.longitude) * Math.PI / 180.0
+
+        const y = Math.sin(dLon) * Math.cos(lat2)
+        const x = Math.cos(lat1) * Math.sin(lat2) - Math.sin(lat1) * Math.cos(lat2) * Math.cos(dLon)
+        if (Math.abs(x) < 1e-12 && Math.abs(y) < 1e-12) {
+            return 0.0
+        }
+
+        let brng = Math.atan2(y, x) * 180.0 / Math.PI
+        brng = (brng + 360.0) % 360.0
+        return brng
+    }
+
+    Connections {
+        target: _videoManager
+        function onStrikeTargetAppeared(targetId) {
+            _root._strikeHiddenAfterFade = false
+            strikeFadeOutAnimation.stop()
+            _root._strikeDisplayOpacity = 1.0
+        }
+        function onStrikeTargetDisappeared(targetId) {
+            if (!_videoManager.strikeTargetTrackingEnabled) {
+                return
+            }
+            _root._strikeHiddenAfterFade = false
+            strikeFadeOutAnimation.stop()
+            _root._strikeDisplayOpacity = 1.0
+            strikeFadeOutAnimation.start()
+        }
+    }
+
+    NumberAnimation {
+        id: strikeFadeOutAnimation
+        target: _root
+        property: "_strikeDisplayOpacity"
+        from: 1.0
+        to: 0.0
+        duration: 10000
+        onFinished: {
+            _root._strikeHiddenAfterFade = true
+            _videoManager.clearStrikeTargetTrack()
+        }
+    }
 
     function _adjustMapZoomForPipMode() {
         _saveZoomLevelSetting = false
@@ -255,6 +341,52 @@ FlightMap {
             function onPointAdded(coordinate) { trajectoryPolyline.addCoordinate(coordinate) }
             function onUpdateLastPoint(coordinate) { trajectoryPolyline.replaceCoordinate(trajectoryPolyline.pathLength() - 1, coordinate) }
             function onPointsCleared() { trajectoryPolyline.path = [] }
+        }
+    }
+
+    Repeater {
+        model: _strikeTailLayerCount
+        delegate: MapPolyline {
+            required property int index
+            line.width: 3
+            line.color: Qt.rgba(1.0, 0.0, 0.0, 0.05 + ((index + 1) / _strikeTailLayerCount) * 0.65)
+            z: QGroundControl.zOrderTrajectoryLines
+            visible: !pipMode && _videoManager.strikeTargetTrackingEnabled && !_strikeHiddenAfterFade
+            opacity: _strikeDisplayOpacity
+            path: _root._strikeTailSegmentPath(index, _strikeTailLayerCount)
+        }
+    }
+
+    MapQuickItem {
+        id:             strikeTargetMarker
+        z:              QGroundControl.zOrderVehicles + 1
+        coordinate:     _videoManager.strikeTargetLatestCoordinate
+        visible:        !pipMode && _videoManager.strikeTargetTrackingEnabled && !_strikeHiddenAfterFade && coordinate.isValid
+        opacity:        _strikeDisplayOpacity
+        anchorPoint.x:  sourceItem.width / 2
+        anchorPoint.y:  sourceItem.height / 2
+
+        sourceItem: Item {
+            width: 30
+            height: 30
+
+            Rectangle {
+                anchors.fill: parent
+                radius: width / 2
+                color: "transparent"
+                border.color: "red"
+                border.width: 2
+            }
+
+            Text {
+                anchors.centerIn: parent
+                text: "\u2708"
+                color: "red"
+                font.pixelSize: 16
+                // "✈" glyph roughly points east, so -90 aligns north.
+                rotation: -90 + _root._strikeHeadingDeg
+                transformOrigin: Item.Center
+            }
         }
     }
 

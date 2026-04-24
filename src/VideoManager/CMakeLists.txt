@@ -9,6 +9,8 @@ target_sources(${CMAKE_PROJECT_NAME}
         SubtitleWriter.h
         OnlyDigitalUdpBridge.cc
         OnlyDigitalUdpBridge.h
+        StrikeTargetUdpBridge.cc
+        StrikeTargetUdpBridge.h
         VideoManager.cc
         VideoManager.h
 )
