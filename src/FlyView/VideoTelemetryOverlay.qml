@@ -81,6 +81,13 @@ Item {
     property real _tcrY: 0
     property real _tcrW: 0
     property real _tcrH: 0
+    property bool _aiMode: false
+    property bool _skelRangeValid: false
+    property real _skelRangeX: 0
+    property real _skelRangeY: 0
+    property real _skelRangeW: 0
+    property real _skelRangeH: 0
+    property var _aiRtRects: []
     property var _simState: ({
             gs: 16.0,
             alt: 120.0,
@@ -456,6 +463,7 @@ Item {
             if (!isFinite(aiStatusVal)) {
                 aiStatusVal = 0
             }
+            _aiMode = (aiStatusVal === 1)
             var aiEnabledStr = aiStatusVal >= 1 ? "1" : "0"
 
             var cc = obj.cc
@@ -527,6 +535,45 @@ Item {
                 _tcrW = tcrW
                 _tcrH = tcrH
             }
+
+            var skel = obj.skelRangeRt
+            var skelX = NaN
+            var skelY = NaN
+            var skelW = NaN
+            var skelH = NaN
+            if (skel && skel.length !== undefined && skel.length >= 4) {
+                skelX = Number(skel[0])
+                skelY = Number(skel[1])
+                skelW = Number(skel[2])
+                skelH = Number(skel[3])
+            }
+            _skelRangeValid = isFinite(skelX) && isFinite(skelY) && isFinite(skelW) && isFinite(skelH) && skelW > 0 && skelH > 0
+            if (_skelRangeValid) {
+                _skelRangeX = skelX
+                _skelRangeY = skelY
+                _skelRangeW = skelW
+                _skelRangeH = skelH
+            }
+
+            var aiRtList = obj.aiRt
+            var rects = []
+            if (aiRtList && aiRtList.length !== undefined) {
+                for (var i = 0; i < aiRtList.length; i++) {
+                    var r = aiRtList[i]
+                    if (!r || r.length === undefined || r.length < 4) {
+                        continue
+                    }
+                    var rx = Number(r[0])
+                    var ry = Number(r[1])
+                    var rw = Number(r[2])
+                    var rh = Number(r[3])
+                    if (!isFinite(rx) || !isFinite(ry) || !isFinite(rw) || !isFinite(rh) || rw <= 0 || rh <= 0) {
+                        continue
+                    }
+                    rects.push({ x: rx, y: ry, w: rw, h: rh })
+                }
+            }
+            _aiRtRects = rects
 
             // zoomFactor / videoRotateDeg are currently not provided by JSON.
             // Keep fixed defaults for OSD display.
@@ -1527,6 +1574,7 @@ Item {
             id: tcrRect
             visible: root._onlyDigitalEverReceived
                      && root._tcrValid
+                     && !root._aiMode
                      && root._refW > 0
                      && root._refH > 0
             z: 1
@@ -1537,6 +1585,39 @@ Item {
             color: "transparent"
             border.color: "#2EA7FF"
             border.width: 2
+        }
+
+        Rectangle {
+            id: skelRangeRect
+            visible: root._onlyDigitalEverReceived
+                     && root._aiMode
+                     && root._skelRangeValid
+                     && root._refW > 0
+                     && root._refH > 0
+            z: 1
+            x: root._innerX + root._skelRangeX * root._uniformScale
+            y: root._innerY + root._skelRangeY * root._uniformScale
+            width: root._skelRangeW * root._uniformScale
+            height: root._skelRangeH * root._uniformScale
+            color: "transparent"
+            border.color: "#2EA7FF"
+            border.width: 2
+        }
+
+        Repeater {
+            model: root._aiMode ? root._aiRtRects.length : 0
+            delegate: Rectangle {
+                required property int index
+                readonly property var _r: root._aiRtRects[index]
+                z: 2
+                x: root._innerX + _r.x * root._uniformScale
+                y: root._innerY + _r.y * root._uniformScale
+                width: _r.w * root._uniformScale
+                height: _r.h * root._uniformScale
+                color: "transparent"
+                border.color: "#FF8C00"
+                border.width: 2
+            }
         }
     }
 }
