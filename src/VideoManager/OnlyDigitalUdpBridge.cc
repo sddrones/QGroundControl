@@ -19,16 +19,6 @@ OnlyDigitalUdpBridge::OnlyDigitalUdpBridge(QObject* parent)
     _rxSocket = new QUdpSocket(this);
     _txSocket = new QUdpSocket(this);
 
-    const bool ok = _rxSocket->bind(QHostAddress::AnyIPv4,
-        _rxPort,
-        QAbstractSocket::ReuseAddressHint | QAbstractSocket::ShareAddress);
-    if (!ok) {
-        qCWarning(onlyDigitalUdpBridgeLog)
-            << "OnlyDigitalUdpBridge: bind failed on port" << _rxPort << _rxSocket->errorString();
-    } else {
-        qCDebug(onlyDigitalUdpBridgeLog) << "OnlyDigitalUdpBridge: listening on port" << _rxPort;
-    }
-
     connect(_rxSocket, &QUdpSocket::readyRead, this, &OnlyDigitalUdpBridge::_readPendingDatagrams);
 }
 
@@ -42,6 +32,30 @@ void OnlyDigitalUdpBridge::sendOnlyDigitalJson(const QString& jsonStr)
         if (written < 0) {
             qCWarning(onlyDigitalUdpBridgeLog) << "OnlyDigitalUdpBridge: send failed" << _txSocket->errorString();
         }
+    }
+}
+
+void OnlyDigitalUdpBridge::setEnabled(bool enabled)
+{
+    if (_enabled == enabled || !_rxSocket) {
+        return;
+    }
+
+    _enabled = enabled;
+    if (_enabled) {
+        const bool ok = _rxSocket->bind(QHostAddress::AnyIPv4,
+                                        _rxPort,
+                                        QAbstractSocket::ReuseAddressHint | QAbstractSocket::ShareAddress);
+        if (!ok) {
+            qCWarning(onlyDigitalUdpBridgeLog)
+                << "OnlyDigitalUdpBridge: bind failed on port" << _rxPort << _rxSocket->errorString();
+            _enabled = false;
+        } else {
+            qCDebug(onlyDigitalUdpBridgeLog) << "OnlyDigitalUdpBridge: listening on port" << _rxPort;
+        }
+    } else if (_rxSocket->state() == QAbstractSocket::BoundState) {
+        _rxSocket->close();
+        qCDebug(onlyDigitalUdpBridgeLog) << "OnlyDigitalUdpBridge: stopped listening on port" << _rxPort;
     }
 }
 

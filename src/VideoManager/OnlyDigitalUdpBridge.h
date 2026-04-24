@@ -21,8 +21,10 @@ public:
 
     QString latestJson() const { return _latestJson; }
     qint64 latestTimestampUnixMs() const { return _latestTimestampUnixMs; }
+    bool enabled() const { return _enabled; }
 
     void sendOnlyDigitalJson(const QString& jsonStr);
+    void setEnabled(bool enabled);
 
 signals:
     void onlyDigitalJsonUpdated(const QString& jsonStr, qint64 timestampUnixMs);
@@ -39,5 +41,6 @@ private:
     QString _txHost = QStringLiteral("127.0.0.1");
     quint16 _txPort = 5601;
     quint16 _rxPort = 5601;
+    bool _enabled = false;
 };
 

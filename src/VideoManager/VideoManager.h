@@ -128,6 +128,7 @@ private slots:
     void _communicationLostChanged(bool communicationLost);
     void _setActiveVehicle(Vehicle *vehicle);
     void _videoSourceChanged();
+    void _applyOnlyDigitalUdpBridgeSettings();
     void _applyStrikeTargetSettings();
 
 private:

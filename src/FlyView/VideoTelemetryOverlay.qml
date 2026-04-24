@@ -7,6 +7,11 @@ import QGroundControl.Controls
 Item {
     id: root
 
+    component OverlayLabel: QGCLabel {
+        // Keep overlay labels pixel-sized only to avoid point/pixel conflicts.
+        font.pointSize: -1
+    }
+
     anchors.fill: parent
     enabled: true
     visible: true
@@ -987,7 +992,7 @@ Item {
                         color: osdBlock.cfg && osdBlock.cfg.textColor !== undefined ? osdBlock.cfg.textColor : "#00FF00"
                     }
 
-                    QGCLabel {
+                    OverlayLabel {
                         id: topLabel
                         text: osdBlock.tapeTopText
                         color: osdBlock.cfg && osdBlock.cfg.textColor !== undefined ? osdBlock.cfg.textColor : "#00FF00"
@@ -1028,7 +1033,7 @@ Item {
                         }
                     }
 
-                    QGCLabel {
+                    OverlayLabel {
                         text: osdBlock.tapeRightNumericOnly ? root._numericText(osdBlock.tapeRightText) : osdBlock.tapeRightText
                         color: osdBlock.cfg && osdBlock.cfg.textColor !== undefined ? osdBlock.cfg.textColor : "#00FF00"
                         font.pixelSize: osdBlock.tapeFontPx
@@ -1041,7 +1046,7 @@ Item {
                         anchors.verticalCenter: markerTriangle.verticalCenter
                     }
 
-                    QGCLabel {
+                    OverlayLabel {
                         id: bottomValueLabel
                         text: osdBlock.tapeBottomText
                         color: osdBlock.cfg && osdBlock.cfg.textColor !== undefined ? osdBlock.cfg.textColor : "#00FF00"
@@ -1052,7 +1057,7 @@ Item {
                         y: parent.height - osdBlock.tapeFontPx * 0.05
                     }
 
-                    QGCLabel {
+                    OverlayLabel {
                         id: gsLabel
                         text: osdBlock.labelText
                         color: osdBlock.cfg && osdBlock.cfg.textColor !== undefined ? osdBlock.cfg.textColor : "#00FF00"
@@ -1142,7 +1147,7 @@ Item {
                                         width: headingTapeRow.cellW
                                         height: headingTapeRow.height
 
-                                        QGCLabel {
+                                        OverlayLabel {
                                             anchors.centerIn: parent
                                             text: root._headingTickLabel((index % headingTapeRow.tickSlots) * headingTapeRow.tickStep, headingTapeRow.tickStep)
                                             color: leadingPanel.panelColor
@@ -1209,7 +1214,7 @@ Item {
                                     z: 0
                                 }
 
-                                QGCLabel {
+                                OverlayLabel {
                                     id: lockBadgeLabel
                                     anchors.centerIn: parent
                                     text: osdBlock.lockText
@@ -1223,7 +1228,7 @@ Item {
                                 }
                             }
 
-                            QGCLabel {
+                            OverlayLabel {
                                 text: osdBlock.vehicleIndexText
                                 color: leadingPanel.panelColor
                                 font.pixelSize: leadingPanel.centerFont
@@ -1247,7 +1252,7 @@ Item {
                                     z: 0
                                 }
 
-                                QGCLabel {
+                                OverlayLabel {
                                     id: aiBadgeLabel
                                     anchors.centerIn: parent
                                     text: osdBlock.aiText
@@ -1277,7 +1282,7 @@ Item {
                             anchors.horizontalCenterOffset: leadingPanel.width * root._panelLayoutNum(leadingPanel.pl, "bottomBar", "horizontalOffsetRatio", 0)
                             spacing: root._panelLayoutNum(leadingPanel.pl, "bottomBar", "spacingVideoPx", 20) * root._uniformScale
 
-                            QGCLabel {
+                            OverlayLabel {
                                 id: zoomValueLabel
                                 text: osdBlock.zoomDisplayText
                                 color: leadingPanel.panelColor
@@ -1324,7 +1329,7 @@ Item {
                                 }
                             }
 
-                            QGCLabel {
+                            OverlayLabel {
                                 id: rotateValueLabel
                                 text: osdBlock.rotateText
                                 color: leadingPanel.panelColor
@@ -1350,7 +1355,7 @@ Item {
                                 implicitWidth: modeLeftLabel.implicitWidth
                                 height: leftModesColumn.height > 0 ? (leftModesColumn.height / 3) : modeLeftLabel.implicitHeight
 
-                                QGCLabel {
+                                OverlayLabel {
                                     id: modeLeftLabel
                                     anchors.centerIn: parent
                                     text: modelData
@@ -1393,7 +1398,7 @@ Item {
                                 height: rightModesColumn.slotH
                                 y: osdBlock.rightModeSlotIndex * rightModesColumn.slotH
 
-                                QGCLabel {
+                                OverlayLabel {
                                     id: modeRightSingleLabel
                                     anchors.right: parent.right
                                     anchors.verticalCenter: parent.verticalCenter
@@ -1441,7 +1446,7 @@ Item {
                         Repeater {
                             model: osdBlock.lineList.length
 
-                            delegate: QGCLabel {
+                            delegate: OverlayLabel {
                                 text: root._formatLine(osdBlock.lineList[index], osdBlock.labelText, osdBlock.valueText)
                                 color: osdBlock.cfg && osdBlock.cfg.textColor !== undefined ? osdBlock.cfg.textColor : "#00FF00"
                                 font.pixelSize: (osdBlock.cfg && osdBlock.cfg.fontSizeVideoPx !== undefined ? osdBlock.cfg.fontSizeVideoPx : 18) * root._uniformScale

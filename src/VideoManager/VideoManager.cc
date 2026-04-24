@@ -158,6 +158,9 @@ void VideoManager::init(QQuickWindow *mainWindow)
     (void) connect(_videoSettings->udpUrl(), &Fact::rawValueChanged, this, &VideoManager::_videoSourceChanged);
     (void) connect(_videoSettings->rtspUrl(), &Fact::rawValueChanged, this, &VideoManager::_videoSourceChanged);
     (void) connect(_videoSettings->tcpUrl(), &Fact::rawValueChanged, this, &VideoManager::_videoSourceChanged);
+    (void) connect(_videoSettings->streamEnabled(), &Fact::rawValueChanged, this, [this](const QVariant &) {
+        _applyOnlyDigitalUdpBridgeSettings();
+    });
     (void) connect(_videoSettings->aspectRatio(), &Fact::rawValueChanged, this, &VideoManager::aspectRatioChanged);
     (void) connect(_videoSettings->lowLatencyMode(), &Fact::rawValueChanged, this, [this](const QVariant &value) { Q_UNUSED(value); _restartAllVideos(); });
     (void) connect(_videoSettings->showVehicleTelemetryOverlay(), &Fact::rawValueChanged, this, [this](const QVariant &value) {
@@ -185,6 +188,7 @@ void VideoManager::init(QQuickWindow *mainWindow)
     (void) connect(this, &VideoManager::autoStreamConfiguredChanged, this, &VideoManager::_videoSourceChanged);
 
     _applyStrikeTargetSettings();
+    _applyOnlyDigitalUdpBridgeSettings();
 
     _mainWindow->scheduleRenderJob(new FinishVideoInitialization(), QQuickWindow::AfterSynchronizingStage);
 
@@ -504,6 +508,17 @@ void VideoManager::_videoSourceChanged()
 
         qCDebug(VideoManagerLog) << "New Video Source:" << _videoSettings->videoSource()->rawValue().toString();
     }
+
+    _applyOnlyDigitalUdpBridgeSettings();
+}
+
+void VideoManager::_applyOnlyDigitalUdpBridgeSettings()
+{
+    if (!_onlyDigitalUdpBridge) {
+        return;
+    }
+
+    _onlyDigitalUdpBridge->setEnabled(hasVideo());
 }
 
 bool VideoManager::_updateUVC(VideoReceiver *receiver)
@@ -638,7 +653,7 @@ bool VideoManager::_updateSettings(VideoReceiver *receiver)
 
     // UDP overlay stream is fixed and independent from the active vehicle/camera.
     if (receiver->name() == QStringLiteral("udpOverlayVideo")) {
-        const bool enabled = _videoSettings->showVehicleTelemetryOverlay()->rawValue().toBool();
+        const bool enabled = hasVideo() && _videoSettings->showVehicleTelemetryOverlay()->rawValue().toBool();
         if (enabled) {
             settingsChanged |= _updateVideoUri(receiver, QStringLiteral("udp://0.0.0.0:5700"));
         } else {
