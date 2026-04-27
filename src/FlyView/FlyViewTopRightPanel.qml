@@ -54,6 +54,10 @@ Rectangle {
             }
         }
 
+        FlyViewCombatRadar {
+            Layout.alignment: Qt.AlignHCenter
+        }
+
         MultiVehicleList {
             id:                    multiVehicleList
             Layout.fillWidth:      true
