@@ -1045,7 +1045,7 @@ Item {
                         color: osdBlock.cfg && osdBlock.cfg.textColor !== undefined ? osdBlock.cfg.textColor : "#00FF00"
                         font.pixelSize: osdBlock.tapeFontPx * 0.6
                         font.family: ScreenTools.fixedFontFamily
-                        font.bold: false
+                        font.bold: true
                         x: osdBlock.tapeAxisLineX + (osdBlock.tapeLineWidth * 0.5) - (implicitWidth * 0.5)
                         y: -osdBlock.tapeFontPx * 0.68
                     }
@@ -1085,7 +1085,7 @@ Item {
                         color: osdBlock.cfg && osdBlock.cfg.textColor !== undefined ? osdBlock.cfg.textColor : "#00FF00"
                         font.pixelSize: osdBlock.tapeFontPx
                         font.family: ScreenTools.fixedFontFamily
-                        font.bold: false
+                        font.bold: true
                         anchors.left: osdBlock.tapeMirror ? undefined : markerTriangle.right
                         anchors.leftMargin: osdBlock.tapeMirror ? 0 : osdBlock.tapeLabelGap
                         anchors.right: osdBlock.tapeMirror ? markerTriangle.left : undefined
@@ -1099,7 +1099,7 @@ Item {
                         color: osdBlock.cfg && osdBlock.cfg.textColor !== undefined ? osdBlock.cfg.textColor : "#00FF00"
                         font.pixelSize: osdBlock.tapeFontPx * 0.6
                         font.family: ScreenTools.fixedFontFamily
-                        font.bold: false
+                        font.bold: true
                         x: osdBlock.tapeAxisLineX + (osdBlock.tapeLineWidth * 0.5) - (implicitWidth * 0.5)
                         y: parent.height - osdBlock.tapeFontPx * 0.05
                     }
@@ -1110,7 +1110,7 @@ Item {
                         color: osdBlock.cfg && osdBlock.cfg.textColor !== undefined ? osdBlock.cfg.textColor : "#00FF00"
                         font.pixelSize: osdBlock.tapeFontPx
                         font.family: ScreenTools.fixedFontFamily
-                        font.bold: false
+                        font.bold: true
                         x: osdBlock.tapeAxisLineX + (osdBlock.tapeLineWidth * 0.5) - (implicitWidth * 0.5)
                         y: parent.height + osdBlock.tapeFontPx * 0.52
                     }
@@ -1200,7 +1200,7 @@ Item {
                                             color: leadingPanel.panelColor
                                             font.pixelSize: leadingPanel.titleFont
                                             font.family: ScreenTools.fixedFontFamily
-                                            font.bold: false
+                                            font.bold: true
                                         }
                                     }
                                 }
@@ -1270,7 +1270,7 @@ Item {
                                     color: osdBlock.lockEngaged ? "white" : (osdBlock.lockReady ? leadingPanel.panelColor : "#7f7f7f")
                                     font.pixelSize: leadingPanel.centerFont
                                     font.family: ScreenTools.fixedFontFamily
-                                    font.bold: false
+                                    font.bold: true
                                     z: 1
                                 }
                             }
@@ -1280,7 +1280,7 @@ Item {
                                 color: leadingPanel.panelColor
                                 font.pixelSize: leadingPanel.centerFont
                                 font.family: ScreenTools.fixedFontFamily
-                                font.bold: false
+                                font.bold: true
                             }
 
                             Item {
@@ -1308,7 +1308,7 @@ Item {
                                     color: osdBlock.aiEnabled ? "white" : leadingPanel.panelColor
                                     font.pixelSize: leadingPanel.centerFont
                                     font.family: ScreenTools.fixedFontFamily
-                                    font.bold: false
+                                    font.bold: true
                                     z: 1
                                 }
                             }
@@ -1335,7 +1335,7 @@ Item {
                                 color: leadingPanel.panelColor
                                 font.pixelSize: root._panelLayoutNum(leadingPanel.pl, "bottomBar", "zoomRotateFontVideoPx", 32) * root._uniformScale
                                 font.family: ScreenTools.fixedFontFamily
-                                font.bold: false
+                                font.bold: true
                             }
 
                             Item {
@@ -1382,7 +1382,7 @@ Item {
                                 color: leadingPanel.panelColor
                                 font.pixelSize: root._panelLayoutNum(leadingPanel.pl, "bottomBar", "zoomRotateFontVideoPx", 32) * root._uniformScale
                                 font.family: ScreenTools.fixedFontFamily
-                                font.bold: false
+                                font.bold: true
                             }
                         }
                     }
@@ -1409,7 +1409,7 @@ Item {
                                     color: leadingPanel.modeSelected(modelData, osdBlock.leftModeText) ? "white" : leadingPanel.panelColor
                                     font.pixelSize: leadingPanel.modeFont
                                     font.family: ScreenTools.fixedFontFamily
-                                    font.bold: false
+                                    font.bold: true
 
                                     Rectangle {
                                         anchors.fill: parent
@@ -1453,7 +1453,7 @@ Item {
                                     color: "white"
                                     font.pixelSize: leadingPanel.modeFont
                                     font.family: ScreenTools.fixedFontFamily
-                                    font.bold: false
+                                    font.bold: true
                                     horizontalAlignment: Text.AlignRight
 
                                     Rectangle {
@@ -1498,7 +1498,7 @@ Item {
                                 color: osdBlock.cfg && osdBlock.cfg.textColor !== undefined ? osdBlock.cfg.textColor : "#00FF00"
                                 font.pixelSize: (osdBlock.cfg && osdBlock.cfg.fontSizeVideoPx !== undefined ? osdBlock.cfg.fontSizeVideoPx : 18) * root._uniformScale
                                 font.family: ScreenTools.fixedFontFamily
-                                font.bold: false
+                                font.bold: true
                                 textFormat: Text.PlainText
                                 width: osdBlock.alignRight ? osdBlock.blockWidth : implicitWidth
                                 horizontalAlignment: osdBlock.alignRight ? Text.AlignRight : Text.AlignLeft
