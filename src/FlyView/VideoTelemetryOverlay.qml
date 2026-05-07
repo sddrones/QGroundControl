@@ -3,7 +3,7 @@ import QtQuick
 import QGroundControl
 import QGroundControl.Controls
 
-/// MAVLink telemetry OSD over video. Layout JSON uses video-pixel coordinates (reference size from file or stream).
+/// OnlyDigital (UDP JSON) telemetry OSD over video. Layout JSON uses video-pixel coordinates (reference size from file or stream).
 Item {
     id: root
 
@@ -24,22 +24,6 @@ Item {
     property var _layout: ({ version: 1, referenceWidth: 0, referenceHeight: 0, items: [] })
     property var _items: []
 
-    readonly property var _vehicle: QGroundControl.multiVehicleManager.activeVehicle
-
-    readonly property var _mock: ({
-            groundSpeed: "0.0m/s",
-            altitudeRelative: "0.0m",
-            batteryPercent: "99%",
-            batteryVoltageCurrent: "0.0V 0.0A",
-            gpsCount: "0",
-            gpsAccuracy: "0.0m",
-            linkTransport: "FIBER",
-            rcFmPercent: "FM 100db",
-            flightTime: "00:00:00",
-            waypointDistanceAndIndex: "0m →0",
-            heading: "0.0°"
-        })
-
     property bool _localTelemetryEnabled: true
     property var _telemetryCache: ({})
     property bool _telemetryCacheValid: false
@@ -55,8 +39,7 @@ Item {
     property bool _udpRxLogJsonEnabled: true
     property double _udpLastAppliedTimestampUnixMs: 0
     property string _onlyDigitalLastJsonApplied: ""
-    // OnlyDigital: before the first successfully applied UDP packet,
-    // keep the whole OSD hidden (avoid showing _mock/default values).
+    // OnlyDigital: before the first successfully applied UDP packet, keep the whole OSD hidden.
     property bool _onlyDigitalEverReceived: false
     property int _udpRxPktCounter: 0
     property int _udpRxLogEveryN: 10
@@ -168,13 +151,6 @@ Item {
         }
     }
 
-    function _battery0(vehicle) {
-        if (!vehicle || !vehicle.batteries || vehicle.batteries.count < 1) {
-            return null
-        }
-        return vehicle.batteries.get(0)
-    }
-
     function _formatLine(template, labelText, valueText) {
         return template.replace("{label}", labelText).replace("{value}", valueText)
     }
@@ -191,7 +167,7 @@ Item {
     function _styleUnits(text) {
         // Make units 20% smaller than numbers, only for simple "number+unit" values.
         // Examples styled: "16.0m/s", "120.0m", "0.9m", "75°"
-        // Examples NOT styled: "22.5V 50A", "12.1km →23", "FM 95%"
+        // Examples NOT styled: "22.5V 50A", "12.1km →23", "95db 87db"
         var s = String(text)
         var m = s.match(/^([+-]?\d+(?:\.\d+)?)([a-zA-Z°%\/]+)$/)
         if (!m) {
@@ -273,6 +249,23 @@ Item {
         return Math.max(minV, Math.min(maxV, n))
     }
 
+    /// Integer sysid → decimal string; pad with leading zeros to at least 2 characters.
+    function _formatSysidOsd(v) {
+        var n = Number(v)
+        if (!isFinite(n)) {
+            return "00"
+        }
+        var i = Math.round(n)
+        if (i < 0) {
+            i = 0
+        }
+        var s = String(i)
+        while (s.length < 2) {
+            s = "0" + s
+        }
+        return s
+    }
+
     // Build OnlyDigital JSON payload from simulated state.
     // Field names follow doc/20260330_OnlyDigital_JSON_telemetry_spec.plan.md.
     function _buildOnlyDigitalJson(s, leftMode, scSlot, hitState, aiStatus) {
@@ -287,7 +280,17 @@ Item {
             return 3 // LUN2
         }
 
+        var txSysid = 1
+        try {
+            var av = QGroundControl.multiVehicleManager.activeVehicle
+            if (av && av.id !== undefined) {
+                txSysid = av.id
+            }
+        } catch (eTx) {
+        }
+
         return {
+            sysid: Math.round(txSysid),
             gs: Number(_clamp(s.gs, 0.0, 1000.0).toFixed(1)),
             alt: Number(_clamp(s.alt, -1000.0, 100000.0).toFixed(1)),
             hdg: Number(_wrap360(s.heading).toFixed(1)),
@@ -302,6 +305,7 @@ Item {
             wp: wpIndexInt,
             wpDm: wpDistanceDm,
             rssi: Math.round(_clamp(s.rcFm, 0.0, 100.0)),
+            rssi1: Math.round(_clamp(s.rcFm, 0.0, 100.0)),
             sb: _sbValueFromLeftMode(leftMode),
             sc: Math.round(_clamp(scSlot, 1, 3)),
             hit: hitState,
@@ -394,9 +398,14 @@ Item {
             var gpsAccuracyStr = _fmt1(gpsAccVal) + "m"
 
             var rssiVal = Number(obj.rssi)
-            var rcFmPercentStr = (_telemetryCache && _telemetryCache.rcFmPercent !== undefined) ? _telemetryCache.rcFmPercent : "FM --db"
-            if (isFinite(rssiVal)) {
-                rcFmPercentStr = "FM " + String(rssiVal) + "db"
+            var rssi1Val = Number(obj.rssi1)
+            var rcFmPercentStr = (_telemetryCache && _telemetryCache.rcFmPercent !== undefined) ? _telemetryCache.rcFmPercent : "--db --db"
+            if (isFinite(rssi1Val) && isFinite(rssiVal)) {
+                rcFmPercentStr = String(rssi1Val) + "db " + String(rssiVal) + "db"
+            } else if (isFinite(rssi1Val)) {
+                rcFmPercentStr = String(rssi1Val) + "db --db"
+            } else if (isFinite(rssiVal)) {
+                rcFmPercentStr = "--db " + String(rssiVal) + "db"
             }
 
             var totalArmTimeMs = Number(obj.armMs)
@@ -580,6 +589,9 @@ Item {
             var zoomFactorStr = _defaultZoomFactorText
             var videoRotateDegStr = _defaultVideoRotateDegText
 
+            var sysidNum = Number(obj.sysid)
+            var vehicleIndexStr = isFinite(sysidNum) ? _formatSysidOsd(sysidNum) : "01"
+
             _telemetryCache = {
                 groundSpeed: _fmt1(gs) + "m/s",
                 altitudeRelative: _fmt1(alt) + "m",
@@ -600,7 +612,7 @@ Item {
                 rightMode: rightModeStr,
                 rightModeSlot: rightModeSlotStr,
                 lockText: "SEEKR",
-                vehicleIndex: "01",
+                vehicleIndex: vehicleIndexStr,
                 aiText: "AI",
                 lockReady: lockReadyStr,
                 lockEngaged: lockEngagedStr,
@@ -776,138 +788,32 @@ Item {
         if (_localTelemetryEnabled && _telemetryCacheValid && _telemetryCache[id] !== undefined) {
             return _telemetryCache[id]
         }
-        var v = _vehicle
-        var b = v ? _battery0(v) : null
+        // UDP / OnlyDigital only: no MAVLink. Used only before first valid packet (OSD hidden).
         switch (id) {
-        case "groundSpeed":
-            if (v) {
-                if (isNaN(v.groundSpeed.value)) {
-                    return "--"
-                }
-                // Strip space between value and unit (e.g. "16.0 m/s" -> "16.0m/s")
-                return v.groundSpeed.valueString.replace(/\s*m\/s\b/gi, "m/s")
-            }
-            return _mock.groundSpeed
-        case "altitudeRelative":
-            if (v) {
-                if (isNaN(v.altitudeRelative.value)) {
-                    return "--"
-                }
-                // Strip space between value and unit (e.g. "120.0 m" -> "120.0m")
-                return v.altitudeRelative.valueString.replace(/\s*m\b/gi, "m")
-            }
-            return _mock.altitudeRelative
-        case "batteryPercent":
-            if (b) {
-                if (isNaN(b.percentRemaining.value)) {
-                    return "--"
-                }
-                return String(Math.round(b.percentRemaining.value)) + "%"
-            }
-            return _mock.batteryPercent
-        case "batteryVoltageCurrent":
-            if (b) {
-                var volt = isNaN(b.voltage.value) ? "--" : b.voltage.valueString
-                var amp = isNaN(b.current.value) ? "--" : b.current.valueString
-                return volt + " " + amp
-            }
-            return _mock.batteryVoltageCurrent
-        case "gpsCount":
-            if (v) {
-                return v.gps.count.valueString
-            }
-            return _mock.gpsCount
-        case "gpsAccuracy":
-            if (v) {
-                if (isNaN(v.gps.hdop.value)) {
-                    return "--"
-                }
-                // Some QGC Facts may include a space between number and unit (e.g. "0.9 m").
-                // Strip that space for better readability (e.g. "0.9m").
-                var s = v.gps.hdop.valueString
-                return s.replace(/\s*m\b/gi, "m")
-            }
-            return _mock.gpsAccuracy
-        case "linkTransport":
-            if (v) {
-                if (QGroundControl.videoManager.telemetryLinkTransportLabel) {
-                    return QGroundControl.videoManager.telemetryLinkTransportLabel(v)
-                }
-                return "FIBER"
-            }
-            return _mock.linkTransport
-        case "rcFmPercent":
-            if (v) {
-                var r = v.rcRSSI
-                if (r === undefined || r >= 255) {
-                    return "--"
-                }
-                return "FM " + r + "%"
-            }
-            return _mock.rcFmPercent
-        case "flightTime":
-            if (v) {
-                return v.flightTime.valueString
-            }
-            return _mock.flightTime
-        case "missionItemIndex":
-            if (v) {
-                return v.missionItemIndex.valueString
-            }
-            return "23"
-        case "distanceToNextWP":
-            if (v) {
-                if (isNaN(v.distanceToNextWP.value)) {
-                    return "--"
-                }
-                // Some distance Fact value strings may contain a space between number and unit (e.g. "12.1 km").
-                // Strip that space for readability (e.g. "12.1km").
-                return v.distanceToNextWP.valueString.replace(/\s*km\b/i, "km")
-            }
-            return "12.1 km"
-        case "waypointDistanceAndIndex":
-            if (v) {
-                var d = isNaN(v.distanceToNextWP.value) ? "--" : v.distanceToNextWP.valueString
-                d = (d !== "--") ? d.replace(/\s*km\b/i, "km") : d
-                var idx = v.missionItemIndex.valueString
-                // Ensure no space between arrow and next waypoint index (e.g. "12.1km →23")
-                return d + " →" + idx
-            }
-            return _mock.waypointDistanceAndIndex
-        case "heading":
-            if (v) {
-                if (isNaN(v.heading.value)) {
-                    return "--"
-                }
-                return v.heading.valueString
-            }
-            return _mock.heading
-        case "groundSpeedTape":
-            return "23.5"
+        case "lockText":
+            return "SEEKR"
+        case "aiText":
+            return "AI"
+        case "lockReady":
+        case "lockEngaged":
+        case "aiEnabled":
+            return "0"
+        case "rightModeSlot":
+            return "1"
         case "leftMode":
             return "HOLD"
         case "rightMode":
             return "LOIT"
-        case "rightModeSlot":
-            return "1"
-        case "lockText":
-            return "SEEKR"
-        case "vehicleIndex":
-            return "01"
-        case "aiText":
-            return "AI"
-        case "lockReady":
-            return "1"
-        case "lockEngaged":
-            return "0"
-        case "aiEnabled":
-            return "0"
         case "zoomFactor":
             return _defaultZoomFactorText
         case "videoRotateDeg":
             return _defaultVideoRotateDegText
+        case "vehicleIndex":
+            return "01"
+        case "rcFmPercent":
+            return "--db --db"
         default:
-            return ""
+            return "--"
         }
     }
 
@@ -1293,9 +1199,9 @@ Item {
 
                                 Rectangle {
                                     anchors.fill: parent
-                                    color: osdBlock.aiEnabled ? Qt.rgba(0, 1, 0, 0.35) : "transparent"
+                                    color: "transparent"
                                     border.color: leadingPanel.panelColor
-                                    border.width: osdBlock.aiEnabled ? leadingPanel.selectionBorderW : 0
+                                    border.width: 0
                                     z: 0
                                 }
 
@@ -1305,7 +1211,7 @@ Item {
                                     text: osdBlock.aiText
                                     horizontalAlignment: Text.AlignHCenter
                                     verticalAlignment: Text.AlignVCenter
-                                    color: osdBlock.aiEnabled ? "white" : leadingPanel.panelColor
+                                    color: osdBlock.aiEnabled ? leadingPanel.panelColor : "#7f7f7f"
                                     font.pixelSize: leadingPanel.centerFont
                                     font.family: ScreenTools.fixedFontFamily
                                     font.bold: true

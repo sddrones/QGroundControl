@@ -28,27 +28,12 @@ Item {
     property bool   _isMode_FIT_HEIGHT: _fitMode === 1
     property bool   _isMode_FILL:       _fitMode === 2
     property bool   _isMode_NO_CROP:    _fitMode === 3
-    property bool   _aiOverlayMode:     false
 
     function getWidth() {
         return videoBackground.getWidth()
     }
     function getHeight() {
         return videoBackground.getHeight()
-    }
-
-    function _updateAiOverlayMode() {
-        var latest = QGroundControl.videoManager ? QGroundControl.videoManager.onlyDigitalLatestJson : ""
-        if (!latest || latest.length === 0) {
-            _aiOverlayMode = false
-            return
-        }
-        try {
-            var obj = JSON.parse(latest)
-            _aiOverlayMode = Number(obj.ai) === 1
-        } catch (e) {
-            _aiOverlayMode = false
-        }
     }
 
     property double _thermalHeightFactor: 0.85 //-- TODO
@@ -175,7 +160,7 @@ Item {
                 Canvas {
                     id: videoDiagonalLines
                     anchors.fill: parent
-                    visible: width > 0 && height > 0 && !root._aiOverlayMode
+                    visible: width > 0 && height > 0
                     z: 10
                     onWidthChanged: requestPaint()
                     onHeightChanged: requestPaint()
@@ -215,7 +200,6 @@ Item {
                                   : false)
                               && QGroundControl.videoManager.gstreamerEnabled
                               && QGroundControl.videoManager.decoding
-                              && !root._aiOverlayMode
 
                     QGCVideoBackground {
                         id:           udpOverlayVideo
@@ -298,13 +282,4 @@ Item {
             property int zoom: 0
         }
     }
-
-    Connections {
-        target: QGroundControl.videoManager
-        function onOnlyDigitalLatestJsonChanged() {
-            root._updateAiOverlayMode()
-        }
-    }
-
-    Component.onCompleted: _updateAiOverlayMode()
 }
