@@ -43,7 +43,7 @@ Item {
     property bool _onlyDigitalEverReceived: false
     property int _udpRxPktCounter: 0
     property int _udpRxLogEveryN: 10
-    property string _defaultZoomFactorText: "1"
+    property string _defaultZoomFactorText: "1.0"
     property string _defaultVideoRotateDegText: "7"
     property bool _centerCrossValid: false
     property real _centerCrossX: 0
@@ -84,7 +84,7 @@ Item {
             wpDist: 12.1,
             wpIndex: 23.5,
             heading: 0.0,
-            zoom: 1.5,
+            zoom: 1.0,
             videoRot: 7.5,
             dz: 1,
             dr: -1,
@@ -310,6 +310,10 @@ Item {
             sc: Math.round(_clamp(scSlot, 1, 3)),
             hit: hitState,
             ai: aiStatus,
+            fov: s.videoRot,
+            mag: s.zoom,
+            minMag: 0.1,
+            maxMag: 4.0,
             // Simulated target rectangles for local loopback testing.
             pt: [812, 436, 96, 72],
             st: [1020, 458, 88, 66],
@@ -584,15 +588,29 @@ Item {
             }
             _aiRtRects = rects
 
-            // zoomFactor / videoRotateDeg are currently not provided by JSON.
-            // Keep fixed defaults for OSD display.
+            // Zoom factor: `mag`; bar range: `minMag`/`maxMag`. View angle: `fov` -> videoRotateDeg.
             var zoomFactorStr = _defaultZoomFactorText
+            var magNum = Number(obj.mag)
+            if (isFinite(magNum)) {
+                zoomFactorStr = String(obj.mag)
+            }
+
+            var minMagN = Number(obj.minMag)
+            var maxMagN = Number(obj.maxMag)
+            var zoomBarRangeOk = isFinite(minMagN) && isFinite(maxMagN) && (maxMagN > minMagN)
+
             var videoRotateDegStr = _defaultVideoRotateDegText
+            if (obj.fov !== undefined && obj.fov !== null) {
+                var fovNum = Number(obj.fov)
+                if (isFinite(fovNum)) {
+                    videoRotateDegStr = String(obj.fov)
+                }
+            }
 
             var sysidNum = Number(obj.sysid)
             var vehicleIndexStr = isFinite(sysidNum) ? _formatSysidOsd(sysidNum) : "01"
 
-            _telemetryCache = {
+            var tc = {
                 groundSpeed: _fmt1(gs) + "m/s",
                 altitudeRelative: _fmt1(alt) + "m",
                 batteryPercent: String(Math.round(batteryRemaining)) + "%",
@@ -620,6 +638,11 @@ Item {
                 zoomFactor: zoomFactorStr,
                 videoRotateDeg: videoRotateDegStr
             }
+            if (zoomBarRangeOk) {
+                tc.zoomBarMin = String(obj.minMag)
+                tc.zoomBarMax = String(obj.maxMag)
+            }
+            _telemetryCache = tc
 
             return true
         } catch (e) {
@@ -761,27 +784,28 @@ Item {
         return _panelLayoutNum(cfg && cfg.panelLayout ? cfg.panelLayout : {}, "bottomBar", "zoomMax", 4.0)
     }
 
-    function _lpVideoRotateMaxDeg(cfg) {
-        return _panelLayoutNum(cfg && cfg.panelLayout ? cfg.panelLayout : {}, "bottomBar", "videoRotateMaxDeg", 15.0)
+    function _telemetryZoomBarMin(cfg) {
+        var n = parseFloat(_numericText(String(telemetryValue("zoomBarMin"))))
+        if (isFinite(n)) {
+            return n
+        }
+        return _lpZoomMin(cfg)
     }
 
-    function _parseZoomFactorNorm(text, cfg) {
-        var zmin = _lpZoomMin(cfg)
-        var zmax = _lpZoomMax(cfg)
+    function _telemetryZoomBarMax(cfg) {
+        var n = parseFloat(_numericText(String(telemetryValue("zoomBarMax"))))
+        if (isFinite(n)) {
+            return n
+        }
+        return _lpZoomMax(cfg)
+    }
+
+    function _parseZoomFactorBounded(text, zmin, zmax) {
         var z = parseFloat(_numericText(String(text)))
         if (isNaN(z)) {
             z = (zmin + zmax) * 0.5
         }
         return Math.max(zmin, Math.min(zmax, z))
-    }
-
-    function _parseVideoRotateDegNorm(text, cfg) {
-        var rmax = _lpVideoRotateMaxDeg(cfg)
-        var r = parseFloat(_numericText(String(text)))
-        if (isNaN(r)) {
-            r = 0
-        }
-        return Math.max(0, Math.min(rmax, r))
     }
 
     function telemetryValue(id) {
@@ -914,12 +938,11 @@ Item {
                 property bool lockReady: root.telemetryValue("lockReady") === "1"
                 property bool lockEngaged: root.telemetryValue("lockEngaged") === "1"
                 property bool aiEnabled: root.telemetryValue("aiEnabled") === "1"
-                property real lpZoomMin: root._lpZoomMin(cfg)
-                property real lpZoomMax: root._lpZoomMax(cfg)
-                property real lpRotateMaxDeg: root._lpVideoRotateMaxDeg(cfg)
-                property real zoomValueNorm: root._parseZoomFactorNorm(root.telemetryValue("zoomFactor"), cfg)
-                property string zoomDisplayText: zoomValueNorm.toFixed(1) + "X"
-                property string rotateText: root._parseVideoRotateDegNorm(root.telemetryValue("videoRotateDeg"), cfg).toFixed(1) + "°"
+                property real lpZoomMin: root._telemetryZoomBarMin(cfg)
+                property real lpZoomMax: root._telemetryZoomBarMax(cfg)
+                property real zoomValueNorm: root._parseZoomFactorBounded(root.telemetryValue("zoomFactor"), lpZoomMin, lpZoomMax)
+                property string zoomDisplayText: String(root.telemetryValue("zoomFactor")) + "X"
+                property string rotateText: String(root.telemetryValue("videoRotateDeg")) + "°"
                 property real headingDeg: parseFloat(root._numericText(root.telemetryValue(cfg && cfg.headingValueId !== undefined ? cfg.headingValueId : "heading")))
 
                 x: root._innerX
@@ -1465,6 +1488,7 @@ Item {
             id: secondaryTargetRect
             visible: root._onlyDigitalEverReceived
                      && root._secondaryTargetValid
+                     && !root._aiMode
                      && root._refW > 0
                      && root._refH > 0
             x: root._innerX + root._secondaryTargetX * root._uniformScale
