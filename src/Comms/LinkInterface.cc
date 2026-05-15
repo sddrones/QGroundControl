@@ -145,7 +145,7 @@ void LinkInterface::reportMavlinkV1Traffic()
                                    "%2 only supports MAVLink v2. "
                                    "Please ensure your vehicle is configured to use MAVLink v2.")
                                     .arg(linkName).arg(qgcApp()->applicationName());
-        qgcApp()->showAppMessage(message);
+        // qgcApp()->showAppMessage(message);
     }
 }
 #include "moc_LinkInterface.cpp"
