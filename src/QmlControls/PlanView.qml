@@ -263,6 +263,28 @@ Item {
 
             QGCMapPalette { id: mapPal; lightColors: editorMap.isSatelliteMap }
 
+            // Non-active vehicles: ghost mission overlays (Loader skips active vehicle entirely).
+            Repeater {
+                model: QGroundControl.multiVehicleManager.vehicles
+                delegate: Item {
+                    width: 0
+                    height: 0
+                    readonly property var ghostVehicle: object
+
+                    Loader {
+                        anchors.fill: parent
+                        active: ghostVehicle !== QGroundControl.multiVehicleManager.activeVehicle && QGroundControl.multiVehicleManager.vehicles.count > 1
+                        sourceComponent: Component {
+                            PlanViewGhostVehicleOverlay {
+                                overlayMap: editorMap
+                                // Loaded item's parent is Loader; Loader's parent is the delegate Item (has ghostVehicle).
+                                overlayVehicle: parent.parent.ghostVehicle
+                            }
+                        }
+                    }
+                }
+            }
+
             onZoomLevelChanged: {
                 QGroundControl.flightMapZoom = editorMap.zoomLevel
             }

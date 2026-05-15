@@ -6,6 +6,9 @@ import QtQuick.Dialogs
 import QGroundControl
 import QGroundControl.Controls
 
+// Same control as Fly view toolbar (FirmwarePlugin::toolBarIndicators).
+// Placed at the right end of the Plan toolbar for active-vehicle switching.
+
 Rectangle {
     id: _root
     width: parent.width
@@ -43,7 +46,7 @@ Rectangle {
         anchors.left: qgcButton.right
         anchors.top: parent.top
         anchors.bottom: parent.bottom
-        anchors.right: parent.right
+        anchors.right: planMultiVehicleLoader.left
         contentWidth: toolIndicators.width
         flickableDirection: Flickable.HorizontalFlick
 
@@ -53,6 +56,17 @@ Rectangle {
             anchors.bottom: parent.bottom
             planMasterController: _root.planMasterController
         }
+    }
+
+    Loader {
+        id: planMultiVehicleLoader
+        anchors.top: parent.top
+        anchors.bottom: parent.bottom
+        anchors.right: parent.right
+        anchors.rightMargin: ScreenTools.defaultFontPixelWidth * 1.5
+        width: visible && item ? item.implicitWidth : 0
+        visible: item && item.showIndicator
+        source: "qrc:/qml/QGroundControl/Toolbar/MultiVehicleSelector.qml"
     }
 
     // Small mission download progress bar

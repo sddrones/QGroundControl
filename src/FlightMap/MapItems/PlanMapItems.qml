@@ -7,7 +7,7 @@ import QGroundControl.Controls
 import QGroundControl.FlightMap
 
 // Adds visual items associated with the Flight Plan to the map.
-// Currently only used by Fly View even though it's called PlanMapItems!
+// Used by Fly View (interactive guided actions) and Plan View overlays (readOnlyOverlay).
 Item {
     id: _root
 
@@ -15,6 +15,9 @@ Item {
     property bool   largeMapView            ///< true: map takes up entire view, false: map is in small window
     property var    planMasterController    ///< Reference to PlanMasterController for vehicle
     property var    vehicle                 ///< Vehicle associated with these items
+    /// When true: mission is display-only (45% opacity, no drag/click editing) for other vehicles in Plan view.
+    property bool   readOnlyOverlay:        false
+    property real   overlayVisualOpacity:   readOnlyOverlay ? 0.45 : 1.0
 
     property var    _map:                       map
     property var    _vehicle:                   vehicle
@@ -31,9 +34,15 @@ Item {
         model: largeMapView ? _missionController.visualItems : 0
 
         delegate: MissionItemMapVisual {
-            map:        _map
-            vehicle:    _vehicle
-            onClicked:  _guidedController.confirmAction(_guidedController.actionSetWaypoint, Math.max(object.sequenceNumber, 1))
+            map:            _map
+            vehicle:        _vehicle
+            opacity:        _root.overlayVisualOpacity
+            interactive:    !_root.readOnlyOverlay
+            onClicked: function(sequenceNumber) {
+                if (!_root.readOnlyOverlay) {
+                    _guidedController.confirmAction(_guidedController.actionSetWaypoint, Math.max(sequenceNumber, 1))
+                }
+            }
         }
     }
 
@@ -57,7 +66,8 @@ Item {
 
         MapItemGroup {
             MissionLineView {
-                model: _missionController.simpleFlightPathSegments
+                opacity:    _root.overlayVisualOpacity
+                model:      _missionController.simpleFlightPathSegments
             }
 
             MapItemView {
@@ -68,6 +78,7 @@ Item {
                     toCoord:        object ? object.coordinate2 : undefined
                     arrowPosition:  3
                     z:              QGroundControl.zOrderWaypointLines + 1
+                    opacity:        _root.overlayVisualOpacity
                 }
             }
         }
