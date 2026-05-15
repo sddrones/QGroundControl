@@ -62,14 +62,14 @@ RowLayout {
     }
 
     function _saveButtonClicked() {
-        if(_planMasterController.currentPlanFile !== "") {
-            _planMasterController.saveToCurrent()
-            mainWindow.showMessageDialog(qsTr("Save"),
-                                        qsTr("Plan saved to `%1`").arg(_planMasterController.currentPlanFile),
-                                        Dialog.Ok)
-        } else {
-            _planMasterController.saveToSelectedFile()
-        }
+        _planMasterController.saveToSelectedFile()
+    }
+
+    function _saveToCurrentClicked() {
+        _planMasterController.saveToCurrent()
+        mainWindow.showMessageDialog(qsTr("Save"),
+                                    qsTr("Plan saved to `%1`").arg(_planMasterController.currentPlanFile),
+                                    Dialog.Ok)
     }
 
     function _saveAsKMLClicked() {
@@ -123,7 +123,7 @@ RowLayout {
     }
 
     QGCButton {
-        text: _planMasterController.currentPlanFile === "" ? qsTr("Save As") : qsTr("Save")
+        text: qsTr("Save As")
         iconSource: "/res/SaveToDisk.svg"
         enabled: !_syncInProgress && _hasPlanItems
         primary: _controllerDirty
@@ -193,6 +193,18 @@ RowLayout {
             sourceComponent: Component {
                 ColumnLayout {
                     spacing: ScreenTools.defaultFontPixelHeight / 2
+
+                    QGCButton {
+                        Layout.fillWidth: true
+                        text: qsTr("Save")
+                        enabled: !_syncInProgress && _hasPlanItems && _planMasterController.currentPlanFile !== ""
+                        visible: _planMasterController.currentPlanFile !== ""
+
+                        onClicked: {
+                            dropPanel.close()
+                            _saveToCurrentClicked()
+                        }
+                    }
 
                     QGCButton {
                         Layout.fillWidth: true
