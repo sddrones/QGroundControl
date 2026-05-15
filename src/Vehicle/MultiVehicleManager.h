@@ -67,6 +67,7 @@ private:
     void _setActiveVehicleAvailable(bool activeVehicleAvailable);
     bool _getParameterReadyVehicleAvailable() const { return _parameterReadyVehicleAvailable; }
     void _setParameterReadyVehicleAvailable(bool parametersReady);
+    void _sortListByVehicleId(QmlObjectListModel *model);
 
     QTimer *_gcsHeartbeatTimer = nullptr;           ///< Timer to emit heartbeats
     QmlObjectListModel *_vehicles = nullptr;

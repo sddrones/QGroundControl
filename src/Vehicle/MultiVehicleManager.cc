@@ -122,6 +122,7 @@ void MultiVehicleManager::_vehicleHeartbeatInfo(LinkInterface* link, int vehicle
     (void) connect(vehicle->parameterManager(), &ParameterManager::parametersReadyChanged, this, &MultiVehicleManager::_vehicleParametersReadyChanged);
 
     _vehicles->append(vehicle);
+    _sortListByVehicleId(_vehicles);
 
     // Send QGC heartbeat ASAP, this allows PX4 to start accepting commands
     _sendGCSHeartbeat();
@@ -307,6 +308,7 @@ void MultiVehicleManager::selectVehicle(int vehicleId)
     if(!_vehicleSelected(vehicleId)) {
         Vehicle *const vehicle = getVehicleById(vehicleId);
         _selectedVehicles->append(vehicle);
+        _sortListByVehicleId(_selectedVehicles);
         return;
     }
 }
@@ -371,6 +373,36 @@ void MultiVehicleManager::_setParameterReadyVehicleAvailable(bool parametersRead
     if (parametersReady != _parameterReadyVehicleAvailable) {
         _parameterReadyVehicleAvailable = parametersReady;
         parameterReadyVehicleAvailableChanged(parametersReady);
+    }
+}
+
+void MultiVehicleManager::_sortListByVehicleId(QmlObjectListModel *model)
+{
+    if (!model) {
+        return;
+    }
+
+    const int count = model->count();
+    for (int i = 0; i < count - 1; i++) {
+        Vehicle *minVehicle = qobject_cast<Vehicle*>(model->get(i));
+        if (!minVehicle) {
+            continue;
+        }
+
+        int minIdx = i;
+        int minId = minVehicle->id();
+
+        for (int j = i + 1; j < count; j++) {
+            Vehicle *const vehicle = qobject_cast<Vehicle*>(model->get(j));
+            if (vehicle && (vehicle->id() < minId)) {
+                minId = vehicle->id();
+                minIdx = j;
+            }
+        }
+
+        if (minIdx != i) {
+            model->move(minIdx, i);
+        }
     }
 }
 #include "moc_MultiVehicleManager.cpp"
