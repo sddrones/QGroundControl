@@ -17,6 +17,7 @@ MapQuickItem {
     property double heading:        vehicle ? vehicle.heading.value : Number.NaN    ///< Vehicle heading, NAN for none
     property real   size:           ScreenTools.defaultFontPixelHeight * 3          /// Default size for icon, most usage overrides this
     property bool   alert:          false                                           /// Collision alert
+    property bool   strikeLockBlink: false                                         /// Strike mission lock proximity blink
 
     anchorPoint.x:  vehicleItem.width  / 2
     anchorPoint.y:  vehicleItem.height / 2
@@ -31,7 +32,18 @@ MapQuickItem {
         id:         vehicleItem
         width:      vehicleIcon.width
         height:     vehicleIcon.height
-        opacity:    _adsbVehicle || vehicle === _activeVehicle ? 1.0 : 0.5
+
+        property real _normalOpacity: _adsbVehicle || vehicle === _activeVehicle ? 1.0 : 0.5
+        property bool _strikeBlinkPhase: false
+
+        opacity: strikeLockBlink ? (_strikeBlinkPhase ? 1.0 : 0.32) : _normalOpacity
+
+        Timer {
+            interval: 420
+            repeat: true
+            running: strikeLockBlink
+            onTriggered: vehicleItem._strikeBlinkPhase = !vehicleItem._strikeBlinkPhase
+        }
 
         MultiEffect {
             source: vehicleIcon

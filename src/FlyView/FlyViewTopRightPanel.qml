@@ -13,11 +13,10 @@ Rectangle {
     height:         Math.max(contentHeight, minimumHeight)
     color:          qgcPal.toolbarBackground
     radius:         ScreenTools.defaultFontPixelHeight / 2
-    visible:        !QGroundControl.videoManager.fullScreen && _multipleVehicles && _settingEnableMVPanel
+    visible:        !QGroundControl.videoManager.fullScreen && _settingEnableMVPanel
     clip:           true
 
     property bool _settingEnableMVPanel:    QGroundControl.settingsManager.appSettings.enableMultiVehiclePanel.value
-    property bool  _multipleVehicles:       QGroundControl.multiVehicleManager.vehicles.count > 1
     property var   vehicles:                QGroundControl.multiVehicleManager.vehicles
     property var   selectedVehicles:        QGroundControl.multiVehicleManager.selectedVehicles
     property real  contentWidth:            Math.max(

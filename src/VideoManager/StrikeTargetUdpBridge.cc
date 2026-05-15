@@ -1,5 +1,6 @@
 #include "StrikeTargetUdpBridge.h"
 
+#include <QtCore/QString>
 #include <QtCore/QJsonDocument>
 #include <QtCore/QJsonObject>
 #include <QtCore/QJsonValue>
@@ -98,6 +99,10 @@ void StrikeTargetUdpBridge::_clearState()
     _activeTargetId.clear();
     _lastSignalTsMs = 0;
     _latestCoordinate = QGeoCoordinate();
+    if (!_latestTargetId.isEmpty()) {
+        _latestTargetId.clear();
+        emit latestTargetIdChanged();
+    }
     _trajectory.clear();
     _trajectorySegments.clear();
     _timedPoints.clear();
@@ -134,11 +139,19 @@ void StrikeTargetUdpBridge::_readPendingDatagrams()
             const QJsonObject posObj = obj.value(QStringLiteral("position")).toObject();
             lat = posObj.value(QStringLiteral("latitudeDeg")).toDouble(std::numeric_limits<double>::quiet_NaN());
             lon = posObj.value(QStringLiteral("longitudeDeg")).toDouble(std::numeric_limits<double>::quiet_NaN());
-            alt = posObj.value(QStringLiteral("altitudeM")).toDouble(0.0);
+            if (posObj.contains(QStringLiteral("altitudeM"))) {
+                alt = posObj.value(QStringLiteral("altitudeM")).toDouble(std::numeric_limits<double>::quiet_NaN());
+            } else {
+                alt = std::numeric_limits<double>::quiet_NaN();
+            }
         } else {
             lat = obj.value(QStringLiteral("latitudeDeg")).toDouble(std::numeric_limits<double>::quiet_NaN());
             lon = obj.value(QStringLiteral("longitudeDeg")).toDouble(std::numeric_limits<double>::quiet_NaN());
-            alt = obj.value(QStringLiteral("altitudeM")).toDouble(0.0);
+            if (obj.contains(QStringLiteral("altitudeM"))) {
+                alt = obj.value(QStringLiteral("altitudeM")).toDouble(std::numeric_limits<double>::quiet_NaN());
+            } else {
+                alt = std::numeric_limits<double>::quiet_NaN();
+            }
         }
 
         if (!std::isfinite(lat) || !std::isfinite(lon)) {
@@ -165,6 +178,10 @@ void StrikeTargetUdpBridge::_readPendingDatagrams()
         }
 
         _latestCoordinate = coordinate;
+        if (_latestTargetId != targetId) {
+            _latestTargetId = targetId;
+            emit latestTargetIdChanged();
+        }
         _handleTargetSeen(targetId, tsMs);
         _timedPoints.append({tsMs, coordinate});
 

@@ -1,0 +1,19 @@
+# ArduCopter SITL - quad X frame. QGC recognizes it as a multirotor, so it supports guided takeoff and strike mission integration tests.
+# Keep the -O launch option aligned when using the same initial position as the quadplane example in this repository.
+
+ARMING_CHECK     0
+FRAME_CLASS      1
+FRAME_TYPE       1
+
+EK3_ENABLE       1
+AHRS_EKF_TYPE    3
+
+# PILOT_TKOFF_ALT is in centimeters. 1500 = 15 m, matching the lower bound of the default QGC strike mission takeoff altitude.
+PILOT_TKOFF_ALT  1500
+
+# Avoid throttle failsafe warnings when SITL has no physical RC transmitter.
+FS_THR_ENABLE    0
+
+# Q_ENABLE is specific to ArduPlane QuadPlane. ArduCopter firmware usually has no such parameter, so --defaults may ignore it or report it as unknown.
+# Keep this line aligned with quadplane.parm. Remove it if the SITL console reports an unknown parameter.
+Q_ENABLE         1

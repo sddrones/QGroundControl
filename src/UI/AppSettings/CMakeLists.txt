@@ -22,7 +22,6 @@ qt_add_qml_module(AppSettingsModule
         QmlTest.qml
         RemoteIDSettings.qml
         SerialSettings.qml
-        StrikeSettings.qml
         SettingsPage.qml
         SettingsPagesModel.qml
         TcpSettings.qml

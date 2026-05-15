@@ -10,6 +10,8 @@
 #include <QDebug>
 #include <QString>
 
+#include <cmath>
+
 #include "px4_custom_mode.h"
 
 PX4FirmwarePluginInstanceData::PX4FirmwarePluginInstanceData(QObject* parent)
@@ -346,7 +348,10 @@ double PX4FirmwarePlugin::maximumHorizontalSpeedMultirotor(Vehicle* vehicle) con
     QString speedParam("MPC_XY_VEL_MAX");
 
     if (vehicle->parameterManager()->parameterExists(ParameterManager::defaultComponentId, speedParam)) {
-        return vehicle->parameterManager()->getParameter(ParameterManager::defaultComponentId, speedParam)->rawValue().toDouble();
+        const double v = vehicle->parameterManager()->getParameter(ParameterManager::defaultComponentId, speedParam)->rawValue().toDouble();
+        if (std::isfinite(v) && v > 0.0) {
+            return v;
+        }
     }
 
     return FirmwarePlugin::maximumHorizontalSpeedMultirotor(vehicle);

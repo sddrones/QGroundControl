@@ -40,12 +40,17 @@ FlightMap {
     property bool   _keepVehicleCentered:       pipMode ? true : false
     property bool   _saveZoomLevelSetting:      true
     property int    _strikeTailLayerCount:      6
+    property int    _friendlyStrikeTailLayerCount: 6
     property real   _strikeHeadingDeg:          _strikeHeadingFromTrajectory()
     property real   _strikeDisplayOpacity:      1.0
     property bool   _strikeHiddenAfterFade:     false
 
     function _strikeTailSegmentPath(layerIndex, layerCount) {
         const points = _videoManager.strikeTargetTrajectory
+        return _strikeTailSegmentPathFromPoints(points, layerIndex, layerCount)
+    }
+
+    function _strikeTailSegmentPathFromPoints(points, layerIndex, layerCount) {
         const count = points ? points.length : 0
         if (count < 2 || layerCount <= 0) {
             return []
@@ -357,12 +362,48 @@ FlightMap {
         }
     }
 
+    property bool _strikeMarkerLockBlink: _videoManager.strikeMission
+                                          && _videoManager.strikeMission.missionActive
+                                          && _videoManager.strikeMission.strikeLocked
+    property bool _strikeMarkerBlinkPhase: false
+
+    Timer {
+        interval: 420
+        repeat: true
+        running: _root.visible && _strikeMarkerLockBlink
+        onTriggered: _root._strikeMarkerBlinkPhase = !_root._strikeMarkerBlinkPhase
+    }
+
+    Repeater {
+        model: _videoManager.strikeMission ? _videoManager.strikeMission.friendlyStrikePaths : []
+
+        delegate: Item {
+            required property var modelData
+
+            property var friendlyPath: modelData.path
+
+            Repeater {
+                model: _friendlyStrikeTailLayerCount
+
+                delegate: MapPolyline {
+                    required property int index
+                    line.width: 3
+                    line.color: Qt.rgba(0.12, 0.42, 1.0, 0.05 + ((index + 1) / _friendlyStrikeTailLayerCount) * 0.65)
+                    z: QGroundControl.zOrderTrajectoryLines + 1
+                    visible: !pipMode && _videoManager.strikeMission && _videoManager.strikeMission.missionActive
+                             && friendlyPath && friendlyPath.length >= 2
+                    path: _root._strikeTailSegmentPathFromPoints(friendlyPath, index, _friendlyStrikeTailLayerCount)
+                }
+            }
+        }
+    }
+
     MapQuickItem {
         id:             strikeTargetMarker
         z:              QGroundControl.zOrderVehicles + 1
         coordinate:     _videoManager.strikeTargetLatestCoordinate
         visible:        !pipMode && _videoManager.strikeTargetTrackingEnabled && !_strikeHiddenAfterFade && coordinate.isValid
-        opacity:        _strikeDisplayOpacity
+        opacity:        _strikeDisplayOpacity * (_strikeMarkerLockBlink ? (_strikeMarkerBlinkPhase ? 1.0 : 0.36) : 1.0)
         anchorPoint.x:  sourceItem.width / 2
         anchorPoint.y:  sourceItem.height / 2
 
@@ -394,11 +435,15 @@ FlightMap {
     MapItemView {
         model: QGroundControl.multiVehicleManager.vehicles
         delegate: VehicleMapItem {
-            vehicle:        object
-            coordinate:     object.coordinate
-            map:            _root
-            size:           pipMode ? ScreenTools.defaultFontPixelHeight : ScreenTools.defaultFontPixelHeight * 3
-            z:              QGroundControl.zOrderVehicles
+            vehicle:            object
+            coordinate:         object.coordinate
+            map:                _root
+            size:               pipMode ? ScreenTools.defaultFontPixelHeight : ScreenTools.defaultFontPixelHeight * 3
+            z:                  QGroundControl.zOrderVehicles
+            strikeLockBlink:   _videoManager.strikeMission
+                               && _videoManager.strikeMission.missionActive
+                               && _videoManager.strikeMission.strikeLocked
+                               && _videoManager.strikeMission.isParticipant(object.id)
         }
     }
     // Add distance sensor view

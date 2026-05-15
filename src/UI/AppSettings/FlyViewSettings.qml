@@ -15,6 +15,8 @@ SettingsPage {
     property Fact   _virtualJoystickAutoCenterThrottle:     _settingsManager.appSettings.virtualJoystickAutoCenterThrottle
     property Fact   _virtualJoystickLeftHandedMode:         _settingsManager.appSettings.virtualJoystickLeftHandedMode
     property Fact   _enableMultiVehiclePanel:               _settingsManager.appSettings.enableMultiVehiclePanel
+    property Fact   _targetTrackingEnabled:                 _flyViewSettings.targetTrackingEnabled
+    property Fact   _targetUdpListenPort:                   _flyViewSettings.targetUdpListenPort
     property Fact   _showAdditionalIndicatorsCompass:       _flyViewSettings.showAdditionalIndicatorsCompass
     property Fact   _lockNoseUpCompass:                     _flyViewSettings.lockNoseUpCompass
     property Fact   _guidedMinimumAltitude:                 _flyViewSettings.guidedMinimumAltitude
@@ -61,6 +63,21 @@ SettingsPage {
             text:               qsTr("Enable Multi-Vehicle Panel")
             fact:               _enableMultiVehiclePanel
             visible:            _enableMultiVehiclePanel.visible
+        }
+
+        FactCheckBoxSlider {
+            Layout.fillWidth:   true
+            text:               qsTr("Enable target tracking")
+            fact:               _targetTrackingEnabled
+            visible:            _targetTrackingEnabled.visible
+        }
+
+        LabelledFactTextField {
+            Layout.fillWidth:   true
+            label:              qsTr("Radar UDP Listen Port")
+            fact:               _targetUdpListenPort
+            visible:            _targetUdpListenPort.visible
+            enabled:            _targetTrackingEnabled.rawValue
         }
 
         FactCheckBoxSlider {

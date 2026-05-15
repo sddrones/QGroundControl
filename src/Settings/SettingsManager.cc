@@ -19,7 +19,6 @@
 #include "PlanViewSettings.h"
 #include "RemoteIDSettings.h"
 #include "RTKSettings.h"
-#include "StrikeSettings.h"
 #include "UnitsSettings.h"
 #include "NTRIPSettings.h"
 #include "VideoSettings.h"
@@ -88,7 +87,6 @@ void SettingsManager::init()
     _planViewSettings = new PlanViewSettings(this);
     _remoteIDSettings = new RemoteIDSettings(this);
     _rtkSettings = new RTKSettings(this);
-    _strikeSettings = new StrikeSettings(this);
     _ntripSettings = new NTRIPSettings(this);
     _videoSettings = new VideoSettings(this);
     _mavlinkSettings = new MavlinkSettings(this);
@@ -121,7 +119,6 @@ OfflineMapsSettings *SettingsManager::offlineMapsSettings() const { return _offl
 PlanViewSettings *SettingsManager::planViewSettings() const { return _planViewSettings; }
 RemoteIDSettings *SettingsManager::remoteIDSettings() const { return _remoteIDSettings; }
 RTKSettings *SettingsManager::rtkSettings() const { return _rtkSettings; }
-StrikeSettings *SettingsManager::strikeSettings() const { return _strikeSettings; }
 UnitsSettings *SettingsManager::unitsSettings() const { return _unitsSettings; }
 NTRIPSettings *SettingsManager::ntripSettings() const { return _ntripSettings; }
 VideoSettings *SettingsManager::videoSettings() const { return _videoSettings; }

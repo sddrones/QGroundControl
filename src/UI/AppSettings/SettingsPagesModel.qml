@@ -33,13 +33,6 @@ ListModel {
     }
 
     ListElement {
-        name: qsTr("Strike")
-        url: "qrc:/qml/QGroundControl/AppSettings/StrikeSettings.qml"
-        iconUrl: "qrc:/qmlimages/PaperPlane.svg"
-        pageVisible: function() { return QGroundControl.settingsManager.strikeSettings.visible }
-    }
-
-    ListElement {
         name: "Divider"
     }
 

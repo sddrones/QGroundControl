@@ -11,6 +11,8 @@ target_sources(${CMAKE_PROJECT_NAME}
         OnlyDigitalUdpBridge.h
         StrikeTargetUdpBridge.cc
         StrikeTargetUdpBridge.h
+        StrikeMissionController.cc
+        StrikeMissionController.h
         VideoManager.cc
         VideoManager.h
 )

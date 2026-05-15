@@ -12,9 +12,10 @@
 #include "Vehicle.h"
 #include "VideoReceiver.h"
 #include "VideoSettings.h"
-#include "StrikeSettings.h"
+#include "FlyViewSettings.h"
 #include "OnlyDigitalUdpBridge.h"
 #include "StrikeTargetUdpBridge.h"
+#include "StrikeMissionController.h"
 #include "LinkConfiguration.h"
 #include "VehicleLinkManager.h"
 #ifdef QGC_GST_STREAMING
@@ -52,7 +53,7 @@ VideoManager::VideoManager(QObject *parent)
     : QObject(parent)
     , _subtitleWriter(new SubtitleWriter(this))
     , _videoSettings(SettingsManager::instance()->videoSettings())
-    , _strikeSettings(SettingsManager::instance()->strikeSettings())
+    , _flyViewSettings(SettingsManager::instance()->flyViewSettings())
 {
     qCDebug(VideoManagerLog) << this;
 
@@ -74,9 +75,15 @@ VideoManager::VideoManager(QObject *parent)
             });
 
     _strikeTargetUdpBridge = new StrikeTargetUdpBridge(this);
+    _strikeMission = new StrikeMissionController(this);
+
     connect(_strikeTargetUdpBridge, &StrikeTargetUdpBridge::latestCoordinateChanged, this, [this]() {
         _strikeTargetLatestCoordinate = _strikeTargetUdpBridge->latestCoordinate();
         emit strikeTargetLatestCoordinateChanged();
+    });
+    connect(_strikeTargetUdpBridge, &StrikeTargetUdpBridge::latestTargetIdChanged, this, [this]() {
+        _strikeTargetLatestTargetId = _strikeTargetUdpBridge->latestTargetId();
+        emit strikeTargetLatestTargetIdChanged();
     });
     connect(_strikeTargetUdpBridge, &StrikeTargetUdpBridge::trajectoryChanged, this, [this]() {
         _strikeTargetTrajectory = _strikeTargetUdpBridge->trajectory();
@@ -128,6 +135,8 @@ VideoManager::VideoManager(QObject *parent)
         qgcApp()->showAppMessage(QObject::tr("Target %1 disappeared.").arg(targetId));
     });
     connect(_strikeTargetUdpBridge, &StrikeTargetUdpBridge::targetDisappeared, this, &VideoManager::strikeTargetDisappeared);
+
+    _strikeTargetLatestTargetId = _strikeTargetUdpBridge->latestTargetId();
 }
 
 VideoManager::~VideoManager()
@@ -177,10 +186,10 @@ void VideoManager::init(QQuickWindow *mainWindow)
 
         _restartAllVideos();
     });
-    (void) connect(_strikeSettings->targetTrackingEnabled(), &Fact::rawValueChanged, this, [this](const QVariant &) {
+    (void) connect(_flyViewSettings->targetTrackingEnabled(), &Fact::rawValueChanged, this, [this](const QVariant &) {
         _applyStrikeTargetSettings();
     });
-    (void) connect(_strikeSettings->targetUdpListenPort(), &Fact::rawValueChanged, this, [this](const QVariant &) {
+    (void) connect(_flyViewSettings->targetUdpListenPort(), &Fact::rawValueChanged, this, [this](const QVariant &) {
         _applyStrikeTargetSettings();
     });
     (void) connect(MultiVehicleManager::instance(), &MultiVehicleManager::activeVehicleChanged, this, &VideoManager::_setActiveVehicle);
@@ -1023,12 +1032,12 @@ void VideoManager::clearStrikeTargetTrack()
 
 void VideoManager::_applyStrikeTargetSettings()
 {
-    if (!_strikeSettings || !_strikeTargetUdpBridge) {
+    if (!_flyViewSettings || !_strikeTargetUdpBridge) {
         return;
     }
 
-    const bool enabled = _strikeSettings->targetTrackingEnabled()->rawValue().toBool();
-    const quint16 port = static_cast<quint16>(_strikeSettings->targetUdpListenPort()->rawValue().toUInt());
+    const bool enabled = _flyViewSettings->targetTrackingEnabled()->rawValue().toBool();
+    const quint16 port = static_cast<quint16>(_flyViewSettings->targetUdpListenPort()->rawValue().toUInt());
 
     _strikeTargetUdpBridge->setListenPort(port);
     _strikeTargetUdpBridge->setEnabled(enabled);

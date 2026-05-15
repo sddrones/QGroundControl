@@ -16,9 +16,10 @@ class SubtitleWriter;
 class Vehicle;
 class VideoReceiver;
 class VideoSettings;
-class StrikeSettings;
+class FlyViewSettings;
 class OnlyDigitalUdpBridge;
 class StrikeTargetUdpBridge;
+class StrikeMissionController;
 
 class VideoManager : public QObject
 {
@@ -26,6 +27,7 @@ class VideoManager : public QObject
     QML_ELEMENT
     QML_UNCREATABLE("")
     Q_MOC_INCLUDE("Vehicle.h")
+    Q_MOC_INCLUDE("StrikeMissionController.h")
 
     Q_PROPERTY(bool     gstreamerEnabled        READ gstreamerEnabled                           CONSTANT)
     Q_PROPERTY(bool     qtmultimediaEnabled     READ qtmultimediaEnabled                        CONSTANT)
@@ -53,6 +55,8 @@ class VideoManager : public QObject
     Q_PROPERTY(QGeoCoordinate strikeTargetLatestCoordinate READ strikeTargetLatestCoordinate NOTIFY strikeTargetLatestCoordinateChanged)
     Q_PROPERTY(QVariantList strikeTargetTrajectory READ strikeTargetTrajectory NOTIFY strikeTargetTrajectoryChanged)
     Q_PROPERTY(QVariantList strikeTargetTrajectorySegments READ strikeTargetTrajectorySegments NOTIFY strikeTargetTrajectoryChanged)
+    Q_PROPERTY(QString strikeTargetLatestTargetId READ strikeTargetLatestTargetId NOTIFY strikeTargetLatestTargetIdChanged)
+    Q_PROPERTY(StrikeMissionController *strikeMission READ strikeMission CONSTANT)
 
 public:
     explicit VideoManager(QObject *parent = nullptr);
@@ -96,6 +100,8 @@ public:
     QGeoCoordinate strikeTargetLatestCoordinate() const { return _strikeTargetLatestCoordinate; }
     QVariantList strikeTargetTrajectory() const { return _strikeTargetTrajectory; }
     QVariantList strikeTargetTrajectorySegments() const { return _strikeTargetTrajectorySegments; }
+    QString strikeTargetLatestTargetId() const { return _strikeTargetLatestTargetId; }
+    StrikeMissionController *strikeMission() const { return _strikeMission; }
     void setfullScreen(bool on);
     static bool gstreamerEnabled();
     static bool qtmultimediaEnabled();
@@ -121,6 +127,7 @@ signals:
     void strikeTargetTrackingEnabledChanged();
     void strikeTargetLatestCoordinateChanged();
     void strikeTargetTrajectoryChanged();
+    void strikeTargetLatestTargetIdChanged();
     void strikeTargetAppeared(const QString &targetId);
     void strikeTargetDisappeared(const QString &targetId);
 
@@ -148,7 +155,7 @@ private:
 
     SubtitleWriter *_subtitleWriter = nullptr;
     VideoSettings *_videoSettings = nullptr;
-    StrikeSettings *_strikeSettings = nullptr;
+    FlyViewSettings *_flyViewSettings = nullptr;
 
     bool _initialized = false;
     bool _initAfterQmlIsReadyDone = false;
@@ -165,10 +172,12 @@ private:
     OnlyDigitalUdpBridge* _onlyDigitalUdpBridge = nullptr;
     QString _onlyDigitalLatestJson;
     StrikeTargetUdpBridge *_strikeTargetUdpBridge = nullptr;
+    StrikeMissionController *_strikeMission = nullptr;
     bool _strikeTargetTrackingEnabled = false;
     QGeoCoordinate _strikeTargetLatestCoordinate;
     QVariantList _strikeTargetTrajectory;
     QVariantList _strikeTargetTrajectorySegments;
+    QString _strikeTargetLatestTargetId;
 };
 
 /*===========================================================================*/

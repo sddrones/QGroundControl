@@ -25,7 +25,57 @@
 #include <QtCore/QRegularExpression>
 #include <QtCore/QRegularExpressionMatch>
 
+#include <cmath>
+
 QGC_LOGGING_CATEGORY(APMFirmwarePluginLog, "FirmwarePlugin.APMFirmwarePlugin")
+
+namespace {
+
+/// ArduPlane QuadPlane: fixed-wing MAV type but multicopter-style guided takeoff when Q is enabled.
+bool apmQuadPlaneEnabled(const Vehicle *vehicle)
+{
+    if (!vehicle || !vehicle->fixedWing()) {
+        return false;
+    }
+    static const QString kQEnable = QStringLiteral("Q_ENABLE");
+    if (!vehicle->parameterManager()->parameterExists(ParameterManager::defaultComponentId, kQEnable)) {
+        return false;
+    }
+    return vehicle->parameterManager()->getParameter(ParameterManager::defaultComponentId, kQEnable)->rawValue().toInt() != 0;
+}
+
+QString apmQEnableDiagnosticString(const Vehicle *vehicle)
+{
+    if (!vehicle) {
+        return QStringLiteral("Q_ENABLE=(no vehicle)");
+    }
+    static const QString kQEnable = QStringLiteral("Q_ENABLE");
+    ParameterManager *pm = vehicle->parameterManager();
+    if (!pm->parameterExists(ParameterManager::defaultComponentId, kQEnable)) {
+        return QStringLiteral("Q_ENABLE=(parameter absent)");
+    }
+    const int v = pm->getParameter(ParameterManager::defaultComponentId, kQEnable)->rawValue().toInt();
+    return QStringLiteral("Q_ENABLE=%1").arg(v);
+}
+
+void logGuidedTakeoffVehicleSnapshot(const Vehicle *vehicle, const char *stage)
+{
+    if (!vehicle) {
+        qCWarning(APMFirmwarePluginLog) << "[GuidedTakeoff]" << stage << "vehicle=null";
+        return;
+    }
+    qCDebug(APMFirmwarePluginLog)
+            << "[GuidedTakeoff]" << stage
+            << "vehicleId=" << vehicle->id()
+            << "mavType=" << static_cast<int>(vehicle->vehicleType())
+            << "fixedWing=" << vehicle->fixedWing()
+            << "multiRotor=" << vehicle->multiRotor()
+            << "vtol=" << vehicle->vtol()
+            << apmQEnableDiagnosticString(vehicle)
+            << "quadPlaneEligible=" << apmQuadPlaneEnabled(vehicle);
+}
+
+} // namespace
 
 APMFirmwarePlugin::APMFirmwarePlugin(QObject *parent)
     : FirmwarePlugin(parent)
@@ -63,6 +113,9 @@ bool APMFirmwarePlugin::isCapable(const Vehicle* vehicle, FirmwareCapabilities c
     uint32_t available = SetFlightModeCapability | PauseVehicleCapability | GuidedModeCapability | ROIModeCapability;
     if (vehicle->fixedWing()) {
         available |= TakeoffVehicleCapability;
+        if (apmQuadPlaneEnabled(vehicle)) {
+            available |= GuidedTakeoffCapability;
+        }
     } else if (vehicle->multiRotor()) {
         available |= TakeoffVehicleCapability;
         available |= GuidedTakeoffCapability;
@@ -773,11 +826,15 @@ struct MAV_CMD_DO_REPOSITION_HandlerData {
     Vehicle *vehicle = nullptr;
 };
 
-static void _MAV_CMD_DO_REPOSITION_ResultHandler(void *resultHandlerData, int /*compId*/, const mavlink_command_ack_t &ack, Vehicle::MavCmdResultFailureCode_t /*failureCode*/)
+static void _MAV_CMD_DO_REPOSITION_ResultHandler(void *resultHandlerData, int compId, const mavlink_command_ack_t &ack, Vehicle::MavCmdResultFailureCode_t /*failureCode*/)
 {
     auto *data = static_cast<MAV_CMD_DO_REPOSITION_HandlerData*>(resultHandlerData);
     auto *vehicle = data->vehicle;
     auto *instanceData = qobject_cast<APMFirmwarePluginInstanceData*>(vehicle->firmwarePluginInstanceData());
+
+    qCInfo(APMFirmwarePluginLog)
+            << "[GuidedGoto] MAV_CMD_DO_REPOSITION COMMAND_ACK vehicle" << vehicle->id() << "comp" << compId
+            << "command" << ack.command << "result" << ack.result;
 
     if (instanceData->MAV_CMD_DO_REPOSITION_supported ||
         instanceData->MAV_CMD_DO_REPOSITION_unsupported) {
@@ -829,18 +886,29 @@ void APMFirmwarePlugin::guidedModeGotoLocation(Vehicle *vehicle, const QGeoCoord
                 yawParam = 1.0f;
             }
 
+            const float p1 = -1.0f;
+            const float p2 = static_cast<float>(MAV_DO_REPOSITION_FLAGS_CHANGE_MODE);
+            const float p3 = static_cast<float>(abs(forwardFlightLoiterRadius));
+            const float p7 = vehicle->altitudeAMSL()->rawValue().toFloat();
+            qCInfo(APMFirmwarePluginLog)
+                    << "[GuidedGoto] MAV_CMD_DO_REPOSITION (COMMAND_INT) vehicle" << vehicle->id()
+                    << "frame" << MAV_FRAME_GLOBAL << "param1_speed_mps_or_default" << p1 << "param2_flags" << p2
+                    << "param3_fwd_loiter_radius_m" << p3 << "param4_yaw_rad_or_loiter_dir" << yawParam
+                    << "param5_lat_deg" << gotoCoord.latitude() << "param6_lon_deg" << gotoCoord.longitude()
+                    << "param7_alt_amsl_m" << p7 << "gotoCoord_alt_m" << gotoCoord.altitude();
+
             vehicle->sendMavCommandIntWithHandler(
                 &handlerInfo,
                 vehicle->defaultComponentId(),
                 MAV_CMD_DO_REPOSITION,
                 MAV_FRAME_GLOBAL,
-                -1.0f,
-                MAV_DO_REPOSITION_FLAGS_CHANGE_MODE,
-                static_cast<float>(abs(forwardFlightLoiterRadius)),
+                p1,
+                p2,
+                p3,
                 yawParam,
                 gotoCoord.latitude(),
                 gotoCoord.longitude(),
-                vehicle->altitudeAMSL()->rawValue().toFloat()
+                p7
             );
         }
         if (instanceData->MAV_CMD_DO_REPOSITION_supported) {
@@ -853,6 +921,10 @@ void APMFirmwarePlugin::guidedModeGotoLocation(Vehicle *vehicle, const QGeoCoord
 
     QGeoCoordinate coordWithAltitude = gotoCoord;
     coordWithAltitude.setAltitude(vehicle->altitudeRelative()->rawValue().toDouble());
+    qCInfo(APMFirmwarePluginLog)
+            << "[GuidedGoto] fallback writeArduPilotGuidedMissionItem vehicle" << vehicle->id()
+            << "lat_deg" << coordWithAltitude.latitude() << "lon_deg" << coordWithAltitude.longitude()
+            << "alt_rel_m" << coordWithAltitude.altitude();
     vehicle->missionManager()->writeArduPilotGuidedMissionItem(coordWithAltitude, false /* altChangeOnly */);
 }
 
@@ -909,15 +981,42 @@ void APMFirmwarePlugin::guidedModeChangeAltitude(Vehicle *vehicle, double altitu
 
 bool APMFirmwarePlugin::mulirotorSpeedLimitsAvailable(Vehicle *vehicle) const
 {
-    return vehicle->parameterManager()->parameterExists(ParameterManager::defaultComponentId, "WPNAV_SPEED");
+    const int comp = ParameterManager::defaultComponentId;
+    ParameterManager *pm = vehicle->parameterManager();
+    return pm->parameterExists(comp, QStringLiteral("WPNAV_SPEED"))
+        || pm->parameterExists(comp, QStringLiteral("WPNAV_LOIT_SPEED"))
+        || pm->parameterExists(comp, QStringLiteral("WP_SPEED"));
 }
 
 double APMFirmwarePlugin::maximumHorizontalSpeedMultirotor(Vehicle *vehicle) const
 {
-    const QString speedParam("WPNAV_SPEED");
+    const int comp = ParameterManager::defaultComponentId;
+    ParameterManager *const pm = vehicle->parameterManager();
 
-    if (vehicle->parameterManager()->parameterExists(ParameterManager::defaultComponentId, speedParam)) {
-        return vehicle->parameterManager()->getParameter(ParameterManager::defaultComponentId, speedParam)->rawValue().toDouble() * 0.01;  // note cm/s -> m/s
+    auto speedMps = [pm, comp](const QString &name, double scaleToMps) -> double {
+        if (!pm->parameterExists(comp, name)) {
+            return NAN;
+        }
+        const double raw = pm->getParameter(comp, name)->rawValue().toDouble();
+        if (!std::isfinite(raw) || raw <= 0.0) {
+            return NAN;
+        }
+        return raw * scaleToMps;
+    };
+
+    // ArduCopter / QuadPlane VTOL: WPNAV_* in cm/s
+    double v = speedMps(QStringLiteral("WPNAV_SPEED"), 0.01);
+    if (std::isfinite(v)) {
+        return v;
+    }
+    v = speedMps(QStringLiteral("WPNAV_LOIT_SPEED"), 0.01);
+    if (std::isfinite(v)) {
+        return v;
+    }
+    // ArduPlane / Rover: horizontal waypoint speed in m/s
+    v = speedMps(QStringLiteral("WP_SPEED"), 1.0);
+    if (std::isfinite(v)) {
+        return v;
     }
 
     return FirmwarePlugin::maximumHorizontalSpeedMultirotor(vehicle);
@@ -925,6 +1024,10 @@ double APMFirmwarePlugin::maximumHorizontalSpeedMultirotor(Vehicle *vehicle) con
 
 void APMFirmwarePlugin::guidedModeChangeGroundSpeedMetersSecond(Vehicle *vehicle, double groundspeed) const
 {
+    qCInfo(APMFirmwarePluginLog)
+            << "[GuidedGoto] MAV_CMD_DO_CHANGE_SPEED vehicle" << vehicle->id()
+            << "param1_speed_type" << 1 << "(1=groundspeed)" << "param2_speed_mps" << groundspeed
+            << "param3_throttle" << -1 << "param4_rel_abs" << 0 << "(0=absolute)";
     vehicle->sendMavCommand(
         vehicle->defaultComponentId(),
         MAV_CMD_DO_CHANGE_SPEED,
@@ -982,8 +1085,9 @@ void APMFirmwarePlugin::guidedModeChangeHeading(Vehicle *vehicle, const QGeoCoor
 double APMFirmwarePlugin::minimumTakeoffAltitudeMeters(Vehicle* vehicle) const
 {
     double minTakeoffAlt = 0;
-    const QString takeoffAltParam(vehicle->vtol() ? QStringLiteral("Q_RTL_ALT") : QStringLiteral("PILOT_TKOFF_ALT"));
-    const float paramDivisor = vehicle->vtol() ? 1.0 : 100.0; // PILOT_TAKEOFF_ALT is in centimeters
+    const bool useQRtlAlt = vehicle->vtol() || apmQuadPlaneEnabled(vehicle);
+    const QString takeoffAltParam(useQRtlAlt ? QStringLiteral("Q_RTL_ALT") : QStringLiteral("PILOT_TKOFF_ALT"));
+    const float paramDivisor = useQRtlAlt ? 1.0 : 100.0; // PILOT_TKOFF_ALT is centimeters; Q_RTL_ALT is meters
 
     if (vehicle->parameterManager()->parameterExists(ParameterManager::defaultComponentId, takeoffAltParam)) {
         minTakeoffAlt = vehicle->parameterManager()->getParameter(ParameterManager::defaultComponentId, takeoffAltParam)->rawValue().toDouble() / static_cast<double>(paramDivisor);
@@ -998,13 +1102,22 @@ double APMFirmwarePlugin::minimumTakeoffAltitudeMeters(Vehicle* vehicle) const
 
 bool APMFirmwarePlugin::_guidedModeTakeoff(Vehicle *vehicle, double altitudeRel) const
 {
-    if (!vehicle->multiRotor() && !vehicle->vtol()) {
+    logGuidedTakeoffVehicleSnapshot(vehicle, "attempt");
+    qCDebug(APMFirmwarePluginLog) << "[GuidedTakeoff] requested altitudeRel(m):" << altitudeRel;
+
+    if (!vehicle->multiRotor() && !vehicle->vtol() && !apmQuadPlaneEnabled(vehicle)) {
+        qCWarning(APMFirmwarePluginLog)
+                << "[GuidedTakeoff] rejected: aircraft class does not allow guided takeoff (need multicopter,"
+                   " MAV VTOL type, or ArduPlane with Q_ENABLE!=0). vehicleId="
+                << vehicle->id() << apmQEnableDiagnosticString(vehicle)
+                << "See QT_LOGGING_RULES FirmwarePlugin.APMFirmwarePlugin.debug=true for full snapshot.";
         qgcApp()->showAppMessage(tr("Vehicle does not support guided takeoff"));
         return false;
     }
 
     const double vehicleAltitudeAMSL = vehicle->altitudeAMSL()->rawValue().toDouble();
     if (qIsNaN(vehicleAltitudeAMSL)) {
+        qCWarning(APMFirmwarePluginLog) << "[GuidedTakeoff] rejected: AMSL unknown vehicleId=" << vehicle->id();
         qgcApp()->showAppMessage(tr("Unable to takeoff, vehicle position not known."));
         return false;
     }
@@ -1015,14 +1128,19 @@ bool APMFirmwarePlugin::_guidedModeTakeoff(Vehicle *vehicle, double altitudeRel)
     }
 
     if (!_setFlightModeAndValidate(vehicle, guidedFlightMode())) {
+        qCWarning(APMFirmwarePluginLog) << "[GuidedTakeoff] rejected: switch to Guided failed vehicleId=" << vehicle->id();
         qgcApp()->showAppMessage(tr("Unable to takeoff: Vehicle failed to change to Guided mode."));
         return false;
     }
 
     if (!_armVehicleAndValidate(vehicle)) {
+        qCWarning(APMFirmwarePluginLog) << "[GuidedTakeoff] rejected: arm failed vehicleId=" << vehicle->id();
         qgcApp()->showAppMessage(tr("Unable to takeoff: Vehicle failed to arm."));
         return false;
     }
+
+    qCInfo(APMFirmwarePluginLog) << "[GuidedTakeoff] sending MAV_CMD_NAV_TAKEOFF vehicleId=" << vehicle->id()
+                                   << "relAlt_m=" << takeoffAltRel;
 
     vehicle->sendMavCommand(
         vehicle->defaultComponentId(),

@@ -13,6 +13,10 @@ ColumnLayout {
         Layout.alignment: Qt.AlignRight
     }
 
+    FlyViewStrikeCommandPanel {
+        Layout.alignment: Qt.AlignRight
+    }
+
     TerrainProgress {
         Layout.fillWidth: true
     }

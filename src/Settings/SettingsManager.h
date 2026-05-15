@@ -23,7 +23,6 @@ class OfflineMapsSettings;
 class PlanViewSettings;
 class RemoteIDSettings;
 class RTKSettings;
-class StrikeSettings;
 class UnitsSettings;
 class NTRIPSettings;
 class VideoSettings;
@@ -59,7 +58,6 @@ class SettingsManager : public QObject
     Q_MOC_INCLUDE("PlanViewSettings.h")
     Q_MOC_INCLUDE("RemoteIDSettings.h")
     Q_MOC_INCLUDE("RTKSettings.h")
-    Q_MOC_INCLUDE("StrikeSettings.h")
     Q_MOC_INCLUDE("UnitsSettings.h")
     Q_MOC_INCLUDE("NTRIPSettings.h")
     Q_MOC_INCLUDE("VideoSettings.h")
@@ -87,7 +85,6 @@ class SettingsManager : public QObject
     Q_PROPERTY(QObject *planViewSettings                READ planViewSettings               CONSTANT)
     Q_PROPERTY(QObject *remoteIDSettings                READ remoteIDSettings               CONSTANT)
     Q_PROPERTY(QObject *rtkSettings                     READ rtkSettings                    CONSTANT)
-    Q_PROPERTY(QObject *strikeSettings                  READ strikeSettings                 CONSTANT)
     Q_PROPERTY(QObject *unitsSettings                   READ unitsSettings                  CONSTANT)
     Q_PROPERTY(QObject *ntripSettings                   READ ntripSettings                  CONSTANT)
     Q_PROPERTY(QObject *videoSettings                   READ videoSettings                  CONSTANT)
@@ -130,7 +127,6 @@ public:
     PlanViewSettings *planViewSettings() const;
     RemoteIDSettings *remoteIDSettings() const;
     RTKSettings *rtkSettings() const;
-    StrikeSettings *strikeSettings() const;
     UnitsSettings *unitsSettings() const;
     NTRIPSettings *ntripSettings() const;
     VideoSettings *videoSettings() const;
@@ -162,7 +158,6 @@ private:
     PlanViewSettings *_planViewSettings = nullptr;
     RemoteIDSettings *_remoteIDSettings = nullptr;
     RTKSettings *_rtkSettings = nullptr;
-    StrikeSettings *_strikeSettings = nullptr;
     UnitsSettings *_unitsSettings = nullptr;
     NTRIPSettings *_ntripSettings = nullptr;
     VideoSettings *_videoSettings = nullptr;

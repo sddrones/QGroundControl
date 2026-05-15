@@ -31,4 +31,6 @@ public:
     DEFINE_SETTINGFACT(requestControlTimeout)
     DEFINE_SETTINGFACT(showJoystickIndicatorInToolbar)
     DEFINE_SETTINGFACT(enableAutomaticMissionPopups)
+    DEFINE_SETTINGFACT(targetTrackingEnabled)
+    DEFINE_SETTINGFACT(targetUdpListenPort)
 };

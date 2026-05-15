@@ -1,7 +1,42 @@
 #include "FlyViewSettings.h"
 
+#include <QtCore/QSettings>
+
+namespace {
+
+/// Copy values from the retired QSettings "Strike" group into "FlyView" once.
+void migrateRetiredStrikeSettingsGroup()
+{
+    QSettings settings;
+    settings.beginGroup(QStringLiteral("Strike"));
+    const QVariant targetTrackingEnabled = settings.value(QStringLiteral("targetTrackingEnabled"));
+    const QVariant targetUdpListenPort = settings.value(QStringLiteral("targetUdpListenPort"));
+    settings.endGroup();
+
+    if (!targetTrackingEnabled.isValid() && !targetUdpListenPort.isValid()) {
+        return;
+    }
+
+    settings.beginGroup(QStringLiteral("FlyView"));
+    if (!settings.contains(QStringLiteral("targetTrackingEnabled")) && targetTrackingEnabled.isValid()) {
+        settings.setValue(QStringLiteral("targetTrackingEnabled"), targetTrackingEnabled);
+    }
+    if (!settings.contains(QStringLiteral("targetUdpListenPort")) && targetUdpListenPort.isValid()) {
+        settings.setValue(QStringLiteral("targetUdpListenPort"), targetUdpListenPort);
+    }
+    settings.endGroup();
+
+    settings.beginGroup(QStringLiteral("Strike"));
+    settings.remove(QStringLiteral("targetTrackingEnabled"));
+    settings.remove(QStringLiteral("targetUdpListenPort"));
+    settings.endGroup();
+}
+
+} // namespace
+
 DECLARE_SETTINGGROUP(FlyView, "FlyView")
 {
+    migrateRetiredStrikeSettingsGroup();
 }
 
 DECLARE_SETTINGSFACT(FlyViewSettings, guidedMinimumAltitude)
@@ -21,4 +56,6 @@ DECLARE_SETTINGSFACT(FlyViewSettings, requestControlAllowTakeover)
 DECLARE_SETTINGSFACT(FlyViewSettings, requestControlTimeout)
 DECLARE_SETTINGSFACT(FlyViewSettings, showJoystickIndicatorInToolbar)
 DECLARE_SETTINGSFACT(FlyViewSettings, enableAutomaticMissionPopups)
+DECLARE_SETTINGSFACT(FlyViewSettings, targetTrackingEnabled)
+DECLARE_SETTINGSFACT(FlyViewSettings, targetUdpListenPort)
 #include "moc_FlyViewSettings.cpp"

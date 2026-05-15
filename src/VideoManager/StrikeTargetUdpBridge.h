@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QtCore/QObject>
+#include <QtCore/QString>
 #include <QtCore/QVariantList>
 #include <QtPositioning/QGeoCoordinate>
 #include <QtCore/QList>
@@ -23,12 +24,14 @@ public:
     quint16 listenPort() const { return _listenPort; }
 
     QGeoCoordinate latestCoordinate() const { return _latestCoordinate; }
+    QString latestTargetId() const { return _latestTargetId; }
     QVariantList trajectory() const { return _trajectory; }
     QVariantList trajectorySegments() const { return _trajectorySegments; }
     void clearTrack();
 
 signals:
     void latestCoordinateChanged();
+    void latestTargetIdChanged();
     void trajectoryChanged();
     void targetAppeared(const QString &targetId);
     void targetDisappeared(const QString &targetId);
@@ -55,6 +58,7 @@ private:
     bool _enabled = false;
     quint16 _listenPort = 5603;
     QGeoCoordinate _latestCoordinate;
+    QString _latestTargetId;
     QVariantList _trajectory;
     QVariantList _trajectorySegments;
     QList<TimedPoint> _timedPoints;
