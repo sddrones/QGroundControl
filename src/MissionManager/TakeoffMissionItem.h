@@ -28,6 +28,7 @@ public:
     ~TakeoffMissionItem();
 
     // Overrides from VisualMissionItem
+    QGeoCoordinate  coordinate                  (void) const override;
     void setCoordinate(const QGeoCoordinate& coordinate) override;
     bool isTakeoffItem(void) const final { return true; }
     double specifiedFlightSpeed(void) final { return std::numeric_limits<double>::quiet_NaN(); }
@@ -44,6 +45,9 @@ public:
 signals:
     void launchCoordinateChanged(const QGeoCoordinate& launchCoordinate);
     void launchTakeoffAtSameLocationChanged(bool launchTakeoffAtSameLocation);
+
+private slots:
+    void _emitCoordinateIfTakeoffUsesLaunchPlaceholder(const QGeoCoordinate& launchCoordinate);
 
 private:
     void _init(bool forLoad);

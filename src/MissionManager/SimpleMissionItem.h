@@ -110,7 +110,7 @@ public:
     QString         commandDescription          (void) const final;
     QString         commandName                 (void) const final;
     QString         abbreviation                (void) const final;
-    QGeoCoordinate  coordinate                  (void) const final;
+    QGeoCoordinate  coordinate                  (void) const override;
     QGeoCoordinate  exitCoordinate              (void) const final { return coordinate(); }
     double          amslEntryAlt                (void) const final;
     double          amslExitAlt                 (void) const final { return amslEntryAlt(); }

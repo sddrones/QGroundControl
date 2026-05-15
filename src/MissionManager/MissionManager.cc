@@ -7,6 +7,8 @@
 #include "MissionCommandUIInfo.h"
 #include "QGCLoggingCategory.h"
 
+#include <QtCore/QtGlobal>
+
 QGC_LOGGING_CATEGORY(MissionManagerLog, "PlanManager.MissionManager")
 
 MissionManager::MissionManager(Vehicle* vehicle)
@@ -34,30 +36,31 @@ void MissionManager::writeArduPilotGuidedMissionItem(const QGeoCoordinate& gotoC
 
     SharedLinkInterfacePtr sharedLink = _vehicle->vehicleLinkManager()->primaryLink().lock();
     if (sharedLink) {
-        mavlink_message_t       messageOut;
-        mavlink_mission_item_t  missionItem;
+        mavlink_message_t messageOut{};
 
-        memset(&missionItem, 0, sizeof(missionItem));
-        missionItem.target_system =     _vehicle->id();
-        missionItem.target_component =  _vehicle->defaultComponentId();
-        missionItem.seq =               0;
-        missionItem.command =           MAV_CMD_NAV_WAYPOINT;
-        missionItem.param1 =            0;
-        missionItem.param2 =            0;
-        missionItem.param3 =            0;
-        missionItem.param4 =            0;
-        missionItem.x =                 gotoCoord.latitude();
-        missionItem.y =                 gotoCoord.longitude();
-        missionItem.z =                 gotoCoord.altitude();
-        missionItem.frame =             MAV_FRAME_GLOBAL_RELATIVE_ALT;
-        missionItem.current =           altChangeOnly ? 3 : 2;
-        missionItem.autocontinue =      true;
-
-        mavlink_msg_mission_item_encode_chan(MAVLinkProtocol::instance()->getSystemId(),
-                                             MAVLinkProtocol::getComponentId(),
-                                             sharedLink->mavlinkChannel(),
-                                             &messageOut,
-                                             &missionItem);
+        // Legacy MISSION_ITEM is often ignored by current ArduPilot builds (MISSION_INT protocol),
+        // which yields AckGuidedItem timeout and "Guided Mode Item" errors in the UI.
+        const uint8_t current = altChangeOnly ? 3 : 2;
+        (void) mavlink_msg_mission_item_int_pack_chan(
+            MAVLinkProtocol::instance()->getSystemId(),
+            MAVLinkProtocol::getComponentId(),
+            sharedLink->mavlinkChannel(),
+            &messageOut,
+            static_cast<uint8_t>(_vehicle->id()),
+            static_cast<uint8_t>(_vehicle->defaultComponentId()),
+            0, // seq
+            MAV_FRAME_GLOBAL_RELATIVE_ALT,
+            MAV_CMD_NAV_WAYPOINT,
+            current,
+            1, // autocontinue
+            0.F,
+            0.F,
+            0.F,
+            0.F,
+            static_cast<int32_t>(qRound(gotoCoord.latitude() * 1e7)),
+            static_cast<int32_t>(qRound(gotoCoord.longitude() * 1e7)),
+            static_cast<float>(gotoCoord.altitude()),
+            MAV_MISSION_TYPE_MISSION);
 
         _vehicle->sendMessageOnLinkThreadSafe(sharedLink.get(), messageOut);
     }

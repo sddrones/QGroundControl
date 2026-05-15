@@ -1,5 +1,6 @@
 #include "MissionController.h"
 #include "Vehicle.h"
+#include "MultiVehicleManager.h"
 #include "MissionManager.h"
 #include "FlightPathSegment.h"
 #include "FirmwarePlugin.h"
@@ -27,9 +28,82 @@
 #include <QtCore/QJsonArray>
 #include <QtCore/QJsonDocument>
 
+#include <cmath>
+
 #define UPDATE_TIMEOUT 5000 ///< How often we check for bounding box changes
 
 QGC_LOGGING_CATEGORY(MissionControllerLog, "PlanManager.MissionController")
+
+namespace {
+
+bool missionControllerGeoRefWithinMeters(const QGeoCoordinate& ref, double lat, double lon, double maxMeters)
+{
+    if (!ref.isValid() || !std::isfinite(lat) || !std::isfinite(lon)) {
+        return false;
+    }
+    return ref.distanceTo(QGeoCoordinate(lat, lon)) <= maxMeters;
+}
+
+} // namespace
+
+void MissionController::_normalizeMulticopterTakeoffMissionItemParamsAfterVehicleDownload(const QList<MissionItem*>& downloadedMissionItems)
+{
+    if (!_takeoffMissionItem || _flyView || !_controllerVehicle->multiRotor()) {
+        return;
+    }
+
+    // MissionController is a friend of MissionItem: use Fact::containerSetRawValue so lat/lon commit even when
+    // convert/validate would reject, and so _rawValueIsNotSet is cleared (Raw UI otherwise shows "–.–" for 0/0).
+    const auto forceTakeoffLatLonZero = [this]() {
+        MissionItem& mi = _takeoffMissionItem->missionItem();
+        mi._param5Fact.containerSetRawValue(0.0);
+        mi._param6Fact.containerSetRawValue(0.0);
+    };
+
+    const double lat = _takeoffMissionItem->missionItem().param5();
+    const double lon = _takeoffMissionItem->missionItem().param6();
+
+    // Many stacks leave takeoff lat/lon unused (NaN) or use INT 0; raw editor should show 0/0, not "--" placeholders.
+    if (!std::isfinite(lat) || !std::isfinite(lon)) {
+        forceTakeoffLatLonZero();
+        return;
+    }
+    if (qAbs(lat) < 1e-9 && qAbs(lon) < 1e-9) {
+        forceTakeoffLatLonZero();
+        return;
+    }
+
+    // FC home vs QGC planned home can differ by tens of metres; MISSION_ITEM_INT is quantised.
+    constexpr double kMaxHorizontalM = 75.0;
+
+    if (_settingsItem && missionControllerGeoRefWithinMeters(_settingsItem->coordinate(), lat, lon, kMaxHorizontalM)) {
+        forceTakeoffLatLonZero();
+        return;
+    }
+
+    if (_managerVehicle && missionControllerGeoRefWithinMeters(_managerVehicle->homePosition(), lat, lon, kMaxHorizontalM)) {
+        forceTakeoffLatLonZero();
+        return;
+    }
+
+    if (Vehicle* activeVehicle = MultiVehicleManager::instance()->activeVehicle()) {
+        if (missionControllerGeoRefWithinMeters(activeVehicle->homePosition(), lat, lon, kMaxHorizontalM)) {
+            forceTakeoffLatLonZero();
+            return;
+        }
+    }
+
+    if (_controllerVehicle->firmwarePlugin()->sendHomePositionToVehicle() && !downloadedMissionItems.isEmpty()) {
+        const MissionItem* homeItem = downloadedMissionItems.constFirst();
+        if (missionControllerGeoRefWithinMeters(homeItem->coordinate(), lat, lon, kMaxHorizontalM)) {
+            forceTakeoffLatLonZero();
+            return;
+        }
+    }
+
+    qCDebug(MissionControllerLog) << "Takeoff lat/lon not normalized (no home/planned ref within" << kMaxHorizontalM << "m):"
+                                   << lat << lon;
+}
 
 MissionController::MissionController(PlanMasterController* masterController, QObject *parent)
     : PlanElementController (masterController, parent)
@@ -176,8 +250,9 @@ void MissionController::_newMissionItemsAvailableFromVehicle(bool removeAllReque
             const MissionItem* missionItem = newMissionItems[i];
             SimpleMissionItem* simpleItem = new SimpleMissionItem(_masterController, _flyView, *missionItem);
             if (TakeoffMissionItem::isTakeoffCommand(static_cast<MAV_CMD>(simpleItem->command()))) {
-                // This needs to be a TakeoffMissionItem
-                _takeoffMissionItem = new TakeoffMissionItem(*missionItem, _masterController, _flyView, settingsItem, false /* forLoad */);
+                // This needs to be a TakeoffMissionItem. forLoad=true: skip TakeoffMissionItem::_init() copying launch/home onto
+                // param5/6 (would replace FC-downloaded coords before we can normalize "home echo" back to 0/0).
+                _takeoffMissionItem = new TakeoffMissionItem(*missionItem, _masterController, _flyView, settingsItem, true /* forLoad */);
                 _takeoffMissionItem->setWizardMode(false);
                 simpleItem->deleteLater();
                 simpleItem = _takeoffMissionItem;
@@ -194,6 +269,7 @@ void MissionController::_newMissionItemsAvailableFromVehicle(bool removeAllReque
         MissionController::_scanForAdditionalSettings(_visualItems, _masterController);
 
         _initAllVisualItems();
+        _normalizeMulticopterTakeoffMissionItemParamsAfterVehicleDownload(newMissionItems);
         _updateContainsItems();
         emit newItemsFromVehicle();
     }

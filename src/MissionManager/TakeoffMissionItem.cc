@@ -40,6 +40,7 @@ void TakeoffMissionItem::_init(bool forLoad)
     _editorQml = QStringLiteral("qrc:/qml/QGroundControl/Controls/SimpleItemEditor.qml");
 
     connect(_settingsItem, &MissionSettingsItem::coordinateChanged, this, &TakeoffMissionItem::launchCoordinateChanged);
+    connect(_settingsItem, &MissionSettingsItem::coordinateChanged, this, &TakeoffMissionItem::_emitCoordinateIfTakeoffUsesLaunchPlaceholder);
 
     if (_flyView) {
         _initLaunchTakeoffAtSameLocation();
@@ -58,7 +59,8 @@ void TakeoffMissionItem::_init(bool forLoad)
     }
 
     if (forLoad) {
-        // Load routines will set the rest up after load
+        // Vehicle/file load: establish launch/takeoff linkage from stored params without overwriting lat/lon from _init defaults.
+        _initLaunchTakeoffAtSameLocation();
         return;
     }
 
@@ -92,6 +94,25 @@ void TakeoffMissionItem::_setLaunchTakeoffAtSameLocation(bool launchTakeoffAtSam
 QGeoCoordinate TakeoffMissionItem::launchCoordinate(void) const
 {
     return _settingsItem->coordinate();
+}
+
+QGeoCoordinate TakeoffMissionItem::coordinate(void) const
+{
+    const MissionItem& mi = missionItem();
+    if (qIsNaN(mi.param5()) || qIsNaN(mi.param6())) {
+        return QGeoCoordinate();
+    }
+    const double lat = mi.param5();
+    const double lon = mi.param6();
+    if (!_controllerVehicle->fixedWing() && !_controllerVehicle->vtol()) {
+        if (qAbs(lat) < 1e-9 && qAbs(lon) < 1e-9) {
+            const QGeoCoordinate lc = launchCoordinate();
+            if (lc.isValid()) {
+                return QGeoCoordinate(lc.latitude(), lc.longitude());
+            }
+        }
+    }
+    return QGeoCoordinate(lat, lon);
 }
 
 void TakeoffMissionItem::setCoordinate(const QGeoCoordinate& coordinate)
@@ -158,7 +179,7 @@ void TakeoffMissionItem::_setLaunchCoordinate(const QGeoCoordinate& launchCoordi
 
     _settingsItem->setCoordinate(launchCoordinate);
 
-    if (!coordinate().isValid()) {
+    if (qIsNaN(missionItem().param5()) || qIsNaN(missionItem().param6())) {
         QGeoCoordinate takeoffCoordinate;
         if (_launchTakeoffAtSameLocation) {
             takeoffCoordinate = launchCoordinate;
@@ -179,6 +200,21 @@ void TakeoffMissionItem::_setLaunchCoordinate(const QGeoCoordinate& launchCoordi
             takeoffCoordinate = launchCoordinate.atDistanceAndAzimuth(distance, 0);
         }
         SimpleMissionItem::setCoordinate(takeoffCoordinate);
+    }
+}
+
+void TakeoffMissionItem::_emitCoordinateIfTakeoffUsesLaunchPlaceholder(const QGeoCoordinate& /*launchCoordinate*/)
+{
+    if (_flyView) {
+        return;
+    }
+    const MissionItem& mi = missionItem();
+    if (qIsNaN(mi.param5()) || qIsNaN(mi.param6())) {
+        return;
+    }
+    if (!_controllerVehicle->fixedWing() && !_controllerVehicle->vtol()
+        && qAbs(mi.param5()) < 1e-9 && qAbs(mi.param6()) < 1e-9) {
+        emit coordinateChanged(this->coordinate());
     }
 }
 #include "moc_TakeoffMissionItem.cpp"

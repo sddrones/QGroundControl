@@ -328,6 +328,8 @@ private:
     void                    _recalcAllWithCoordinate            (const QGeoCoordinate& coordinate);
     void                    _recalcROISpecialVisuals            (void);
     void                    _initAllVisualItems                 (void);
+    /// Multicopter: collapse NAV_TAKEOFF lat/lon echoed by the FC (same as home/launch) back to 0/0 after download.
+    void                    _normalizeMulticopterTakeoffMissionItemParamsAfterVehicleDownload(const QList<MissionItem*>& downloadedMissionItems);
     void                    _deinitAllVisualItems               (void);
     void                    _initVisualItem                     (VisualMissionItem* item);
     void                    _deinitVisualItem                   (VisualMissionItem* item);

@@ -136,7 +136,8 @@ void Fact::setRawValue(const QVariant &value)
             bool changed = false;
             {
                 QMutexLocker<QRecursiveMutex> locker(&_rawValueMutex);
-                if (typedValue != _rawValue) {
+                // Re-assign equal values when the fact was never committed so valueString() stops showing the unset placeholder.
+                if (typedValue != _rawValue || _rawValueIsNotSet) {
                     _rawValue = typedValue;
                     _rawValueIsNotSet = false;
                     changed = true;
@@ -198,7 +199,7 @@ void Fact::containerSetRawValue(const QVariant &value)
     bool changed = false;
     {
         QMutexLocker<QRecursiveMutex> locker(&_rawValueMutex);
-        if (_rawValue != value) {
+        if (_rawValue != value || _rawValueIsNotSet) {
             _rawValue = value;
             _rawValueIsNotSet = false;
             changed = true;
