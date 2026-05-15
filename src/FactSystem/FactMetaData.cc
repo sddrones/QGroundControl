@@ -7,7 +7,28 @@
 
 #include <QtCore/QtMath>
 
+#include <limits>
+
 QGC_LOGGING_CATEGORY(FactMetaDataLog, "FactSystem.FactMetaData")
+
+namespace {
+
+/// Matches Fact::invalidValueString for float/double — user-facing placeholder for NaN / unset.
+QString invalidCookedNumberPlaceholder(int decimalPlaces)
+{
+    if (decimalPlaces <= 0) {
+        return QStringLiteral("–");
+    }
+    return QStringLiteral("–.") + QString(decimalPlaces, QChar(u'–'));
+}
+
+/// Matches Fact::invalidValueString for elapsed-time facts.
+QString invalidCookedElapsedPlaceholder()
+{
+    return QStringLiteral("––:––:––");
+}
+
+} // namespace
 
 // Built in translations for all Facts
 const FactMetaData::BuiltInTranslation_s FactMetaData::_rgBuiltInTranslations[] = {
@@ -454,22 +475,50 @@ bool FactMetaData::convertAndValidateCooked(const QVariant &cookedValue, bool co
             }
         }
         break;
-    case FactMetaData::valueTypeFloat:
-        typedValue = QVariant(cookedValue.toFloat(&convertOk));
-        if (!convertOnly && convertOk) {
+    case FactMetaData::valueTypeFloat: {
+        const QString cookedString = cookedValue.toString().trimmed();
+        if (cookedString == invalidCookedNumberPlaceholder(decimalPlaces())) {
+            typedValue = QVariant(std::numeric_limits<float>::quiet_NaN());
+            convertOk = true;
+        } else {
+            typedValue = QVariant(cookedValue.toFloat(&convertOk));
+        }
+        if (!convertOnly && convertOk && !qIsNaN(typedValue.toFloat())) {
             if (!isInCookedLimit<float>(typedValue)) {
                 errorString = tr("Value must be within %1 and %2").arg(cookedMin().toFloat()).arg(cookedMax().toFloat());
             }
         }
+    }
         break;
-    case FactMetaData::valueTypeElapsedTimeInSeconds:
-    case FactMetaData::valueTypeDouble:
-        typedValue = QVariant(cookedValue.toDouble(&convertOk));
-        if (!convertOnly && convertOk) {
+    case FactMetaData::valueTypeElapsedTimeInSeconds: {
+        const QString cookedString = cookedValue.toString().trimmed();
+        if (cookedString == invalidCookedElapsedPlaceholder()) {
+            typedValue = QVariant(std::numeric_limits<double>::quiet_NaN());
+            convertOk = true;
+        } else {
+            typedValue = QVariant(cookedValue.toDouble(&convertOk));
+        }
+        if (!convertOnly && convertOk && !qIsNaN(typedValue.toDouble())) {
             if (!isInCookedLimit<double>(typedValue)) {
                 errorString = tr("Value must be within %1 and %2").arg(cookedMin().toDouble()).arg(cookedMax().toDouble());
             }
         }
+    }
+        break;
+    case FactMetaData::valueTypeDouble: {
+        const QString cookedString = cookedValue.toString().trimmed();
+        if (cookedString == invalidCookedNumberPlaceholder(decimalPlaces())) {
+            typedValue = QVariant(std::numeric_limits<double>::quiet_NaN());
+            convertOk = true;
+        } else {
+            typedValue = QVariant(cookedValue.toDouble(&convertOk));
+        }
+        if (!convertOnly && convertOk && !qIsNaN(typedValue.toDouble())) {
+            if (!isInCookedLimit<double>(typedValue)) {
+                errorString = tr("Value must be within %1 and %2").arg(cookedMin().toDouble()).arg(cookedMax().toDouble());
+            }
+        }
+    }
         break;
     case FactMetaData::valueTypeString:
         convertOk = true;

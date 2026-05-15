@@ -20,6 +20,11 @@ QGCTextField {
     onEditingFinished: _onEditingFinished()
 
     function _onEditingFinished() {
+        // Unchanged display (including NaN / unset placeholder) must not run validation or block the UI.
+        if (fact && fact.valueString === text) {
+            clearValidationError()
+            return
+        }
         var errorString = fact.validate(text, false /* convertOnly */)
         if (errorString === "") {
             clearValidationError()
