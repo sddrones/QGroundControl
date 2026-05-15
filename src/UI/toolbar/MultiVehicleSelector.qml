@@ -16,8 +16,14 @@ RowLayout {
     property var    _vehicleModel:        [ ]
 
     Connections {
-        target:         QGroundControl.multiVehicleManager.vehicles
+        target: QGroundControl.multiVehicleManager.vehicles
         function onCountChanged(count) { _updateVehicleModel() }
+    }
+
+    Connections {
+        target: QGroundControl.multiVehicleManager
+        function onVehicleAdded(vehicle) { _updateVehicleModel() }
+        function onVehicleRemoved(vehicle) { _updateVehicleModel() }
     }
 
     Component.onCompleted:      _updateVehicleModel()
@@ -93,11 +99,18 @@ RowLayout {
     }
 
     function _updateVehicleModel() {
-        var newModel = [ ]
+        var newModel = []
         if (_multipleVehicles) {
+            var vehicleIds = []
             for (var i = 0; i < QGroundControl.multiVehicleManager.vehicles.count; i++) {
                 var vehicle = QGroundControl.multiVehicleManager.vehicles.get(i)
-                newModel.push(qsTr("Vehicle") + " " + vehicle.id)
+                if (vehicle) {
+                    vehicleIds.push(vehicle.id)
+                }
+            }
+            vehicleIds.sort(function(a, b) { return a - b })
+            for (var j = 0; j < vehicleIds.length; j++) {
+                newModel.push(qsTr("Vehicle") + " " + vehicleIds[j])
             }
         }
         _vehicleModel = newModel
