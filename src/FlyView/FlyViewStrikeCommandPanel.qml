@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Layouts
 import QGroundControl
 import QGroundControl.Controls
+import QGroundControl.FlyView
 
 /// Strike mission panel shown below combat radar when strike tracking is enabled.
 Rectangle {
@@ -14,39 +15,26 @@ Rectangle {
     border.color: Qt.rgba(1, 1, 1, 0.18)
 
     property var _videoManager: QGroundControl.videoManager
-    property var _selectedVehicles: QGroundControl.multiVehicleManager.selectedVehicles
-    property var _vehicles: QGroundControl.multiVehicleManager.vehicles
     property var _strikeMission: _videoManager.strikeMission
+
+    MultiVehicleSelection {
+        id: _selection
+    }
 
     visible: _videoManager.strikeTargetTrackingEnabled
 
     function vehicleSelected(vehicleId) {
-        if (!_selectedVehicles) {
-            return false
-        }
-        for (var i = 0; i < _selectedVehicles.count; i++) {
-            if (_selectedVehicles.get(i).id === vehicleId) {
-                return true
-            }
-        }
-        return false
+        return _selection.isSelected(vehicleId)
     }
 
     function toggleSelect(vehicleId) {
-        if (vehicleSelected(vehicleId)) {
-            QGroundControl.multiVehicleManager.deselectVehicle(vehicleId)
-        } else {
-            QGroundControl.multiVehicleManager.selectVehicle(vehicleId)
-        }
+        _selection.toggleSelect(vehicleId)
     }
 
     function selectedIds() {
         var ids = []
-        if (!_selectedVehicles) {
-            return ids
-        }
-        for (var i = 0; i < _selectedVehicles.count; i++) {
-            ids.push(_selectedVehicles.get(i).id)
+        for (var i = 0; i < _selection.selectedVehicles.count; i++) {
+            ids.push(_selection.selectedVehicles.get(i).id)
         }
         return ids
     }
@@ -87,7 +75,7 @@ Rectangle {
                 spacing: ScreenTools.defaultFontPixelHeight / 10
 
                 Repeater {
-                    model: _vehicles ? _vehicles.count : 0
+                    model: _selection.vehicles ? _selection.vehicles.count : 0
 
                     Rectangle {
                         width: parent.width
@@ -99,7 +87,7 @@ Rectangle {
                                       ? "#7EC8FF"
                                       : Qt.rgba(1, 1, 1, 0.15)
 
-                        property var vehicle: _vehicles.get(index)
+                        property var vehicle: _selection.vehicles.get(index)
 
                         QGCMouseArea {
                             anchors.fill: parent

@@ -15,23 +15,24 @@ Item {
     property var    _activeVehicle:       QGroundControl.multiVehicleManager.activeVehicle
     property var    selectedVehicles:     QGroundControl.multiVehicleManager.selectedVehicles
 
+    MultiVehicleSelection {
+        id: _selection
+    }
+
     implicitHeight: vehicleList.contentHeight
 
     function armAvailable() {
         for (var i = 0; i < selectedVehicles.count; i++) {
-            var vehicle = selectedVehicles.get(i)
-            if (vehicle.armed === false) {
+            if (selectedVehicles.get(i).armed === false) {
                 return true
             }
         }
         return false
     }
 
-
     function disarmAvailable() {
         for (var i = 0; i < selectedVehicles.count; i++) {
-            var vehicle = selectedVehicles.get(i)
-            if (vehicle.armed === true) {
+            if (selectedVehicles.get(i).armed === true) {
                 return true
             }
         }
@@ -41,7 +42,7 @@ Item {
     function startAvailable() {
         for (var i = 0; i < selectedVehicles.count; i++) {
             var vehicle = selectedVehicles.get(i)
-            if (vehicle.armed === true && vehicle.flightMode !== vehicle.missionFlightMode){
+            if (vehicle.armed === true && vehicle.flightMode !== vehicle.missionFlightMode) {
                 return true
             }
         }
@@ -58,46 +59,58 @@ Item {
         return false
     }
 
-    function selectVehicle(vehicleId) {
-        QGroundControl.multiVehicleManager.selectVehicle(vehicleId)
-    }
-
-    function deselectVehicle(vehicleId) {
-        QGroundControl.multiVehicleManager.deselectVehicle(vehicleId)
-    }
-
-    function toggleSelect(vehicleId) {
-        if (!vehicleSelected(vehicleId)) {
-            selectVehicle(vehicleId)
-        } else {
-            deselectVehicle(vehicleId)
-        }
-    }
-
-    function selectAll() {
-        var vehicles = QGroundControl.multiVehicleManager.vehicles
-        for (var i = 0; i < vehicles.count; i++) {
-            var vehicle = vehicles.get(i)
-            var vehicleId = vehicle.id
-            if (!vehicleSelected(vehicleId)) {
-                selectVehicle(vehicleId)
-            }
-        }
-    }
-
-    function deselectAll() {
-        QGroundControl.multiVehicleManager.deselectAllVehicles()
-    }
-
-    function vehicleSelected(vehicleId) {
-        for (var i = 0; i < selectedVehicles.count; i++ ) {
-            var currentId = selectedVehicles.get(i).id
-            if (vehicleId === currentId) {
+    function rtlAvailable() {
+        for (var i = 0; i < selectedVehicles.count; i++) {
+            if (_selection.vehicleRtlAvailable(selectedVehicles.get(i))) {
                 return true
             }
         }
         return false
     }
+
+    function autoAvailable() {
+        for (var i = 0; i < selectedVehicles.count; i++) {
+            if (_selection.vehicleFlightModeAvailable(selectedVehicles.get(i), "auto")) {
+                return true
+            }
+        }
+        return false
+    }
+
+    function guidedAvailable() {
+        for (var i = 0; i < selectedVehicles.count; i++) {
+            if (_selection.vehicleFlightModeAvailable(selectedVehicles.get(i), "guided")) {
+                return true
+            }
+        }
+        return false
+    }
+
+    function selectVehicle(vehicleId) {
+        _selection.selectVehicle(vehicleId)
+    }
+
+    function deselectVehicle(vehicleId) {
+        _selection.deselectVehicle(vehicleId)
+    }
+
+    function toggleSelect(vehicleId) {
+        _selection.toggleSelect(vehicleId)
+    }
+
+    function selectAll() {
+        _selection.selectAll()
+    }
+
+    function deselectAll() {
+        _selection.deselectAll()
+    }
+
+    function vehicleSelected(vehicleId) {
+        return _selection.isSelected(vehicleId)
+    }
+
+    QGCPalette { id: qgcPal }
 
     QGCListView {
         id:                 vehicleList
@@ -116,9 +129,9 @@ Item {
         delegate: Rectangle {
             width:          vehicleList.width
             height:         innerColumn.height + _margin * 2
-            color:          QGroundControl.multiVehicleManager.activeVehicle == _vehicle ? _activeVehicleColor : qgcPal.button
+            color:          _vehicle && vehicleSelected(_vehicle.id) ? _activeVehicleColor : qgcPal.button
             radius:         _margin
-            border.width:   _vehicle && vehicleSelected(_vehicle.id) ? 2 : 0
+            border.width:   _vehicle && QGroundControl.multiVehicleManager.activeVehicle === _vehicle ? 2 : 0
             border.color:   qgcPal.text
 
             property var    _vehicle:   object

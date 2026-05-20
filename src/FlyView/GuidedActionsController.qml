@@ -35,6 +35,9 @@ Item {
     readonly property string resumeMissionUploadFailTitle:  qsTr("Resume FAILED")
     readonly property string pauseTitle:                    qsTr("Pause")
     readonly property string mvPauseTitle:                  qsTr("Pause (MV)")
+    readonly property string mvRtlTitle:                    qsTr("Return (MV)")
+    readonly property string mvAutoTitle:                   qsTr("Auto (MV)")
+    readonly property string mvGuidedTitle:                 qsTr("Guided (MV)")
     readonly property string changeAltTitle:                qsTr("Change Altitude")
     readonly property string changeLoiterRadiusTitle:       qsTr("Change Loiter Radius")
     readonly property string changeCruiseSpeedTitle:        qsTr("Change Max Ground Speed")
@@ -72,6 +75,9 @@ Item {
     readonly property string landAbortMessage:                  qsTr("Abort the landing sequence")
     readonly property string pauseMessage:                      qsTr("Pause at current position")
     readonly property string mvPauseMessage:                    qsTr("Pause selected vehicles at their current position")
+    readonly property string mvRtlMessage:                      qsTr("Return selected vehicles to their launch position")
+    readonly property string mvAutoMessage:                     qsTr("Set selected vehicles to Auto/Mission flight mode")
+    readonly property string mvGuidedMessage:                   qsTr("Set selected vehicles to Guided flight mode")
     readonly property string roiMessage:                        qsTr("Make the specified location a Region Of Interest")
     readonly property string setHomeMessage:                    qsTr("Set vehicle home as the specified location. This will affect Return to Home position")
     readonly property string setEstimatorOriginMessage:         qsTr("Make the specified location the estimator origin")
@@ -107,6 +113,9 @@ Item {
     readonly property int actionMVArm:                      28
     readonly property int actionMVDisarm:                   29
     readonly property int actionChangeLoiterRadius:         30
+    readonly property int actionMVRTL:                      31
+    readonly property int actionMVAuto:                     32
+    readonly property int actionMVGuided:                   33
 
     readonly property int customActionStart:                10000 // Custom actions ids should start here so that they don't collide with the built in actions
 
@@ -372,6 +381,39 @@ Item {
         guidedValueSlider.visible = false
     }
 
+    function _flightModesContains(vehicle, modeName) {
+        if (!vehicle || !modeName) {
+            return false
+        }
+        var modes = vehicle.flightModes
+        for (var i = 0; i < modes.length; i++) {
+            if (modes[i] === modeName) {
+                return true
+            }
+        }
+        return false
+    }
+
+    function _mvFlightModeName(vehicle, modeKind) {
+        if (!vehicle) {
+            return ""
+        }
+        if (modeKind === "auto") {
+            return vehicle.missionFlightMode
+        }
+        if (modeKind === "guided") {
+            return vehicle.gotoFlightMode
+        }
+        return ""
+    }
+
+    function _applyMvFlightMode(vehicle, modeKind) {
+        var modeName = _mvFlightModeName(vehicle, modeKind)
+        if (vehicle.flightModeSetAvailable && _flightModesContains(vehicle, modeName)) {
+            vehicle.flightMode = modeName
+        }
+    }
+
     // Called when an action is about to be executed in order to confirm
     function confirmAction(actionCode, actionData, mapIndicator) {
         var showImmediate = true
@@ -511,6 +553,21 @@ Item {
             confirmDialog.message = mvPauseMessage
             confirmDialog.hideTrigger = true
             break;
+        case actionMVRTL:
+            confirmDialog.title = mvRtlTitle
+            confirmDialog.message = mvRtlMessage
+            confirmDialog.hideTrigger = true
+            break;
+        case actionMVAuto:
+            confirmDialog.title = mvAutoTitle
+            confirmDialog.message = mvAutoMessage
+            confirmDialog.hideTrigger = true
+            break;
+        case actionMVGuided:
+            confirmDialog.title = mvGuidedTitle
+            confirmDialog.message = mvGuidedMessage
+            confirmDialog.hideTrigger = true
+            break;
         case actionROI:
             confirmDialog.title = roiTitle
             confirmDialog.message = roiMessage
@@ -647,6 +704,27 @@ Item {
             selectedVehicles = QGroundControl.multiVehicleManager.selectedVehicles
             for (i = 0; i < selectedVehicles.count; i++) {
                 selectedVehicles.get(i).pauseVehicle()
+            }
+            break
+        case actionMVRTL:
+            selectedVehicles = QGroundControl.multiVehicleManager.selectedVehicles
+            for (i = 0; i < selectedVehicles.count; i++) {
+                var rtlVehicle = selectedVehicles.get(i)
+                if (rtlVehicle.armed && rtlVehicle.guidedModeSupported) {
+                    rtlVehicle.guidedModeRTL(false)
+                }
+            }
+            break
+        case actionMVAuto:
+            selectedVehicles = QGroundControl.multiVehicleManager.selectedVehicles
+            for (i = 0; i < selectedVehicles.count; i++) {
+                _applyMvFlightMode(selectedVehicles.get(i), "auto")
+            }
+            break
+        case actionMVGuided:
+            selectedVehicles = QGroundControl.multiVehicleManager.selectedVehicles
+            for (i = 0; i < selectedVehicles.count; i++) {
+                _applyMvFlightMode(selectedVehicles.get(i), "guided")
             }
             break
         case actionROI:

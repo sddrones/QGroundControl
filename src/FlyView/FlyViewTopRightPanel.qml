@@ -115,14 +115,16 @@ Rectangle {
                     implicitHeight:    buttonsColumnLayout.implicitHeight + ScreenTools.defaultFontPixelHeight * 2
                     implicitWidth:     buttonsColumnLayout.implicitWidth + ScreenTools.defaultFontPixelHeight * 2
 
+                    property var _guidedController: globals.guidedControllerFlyView
+
                     ColumnLayout {
                         id:                     buttonsColumnLayout
                         anchors.right:          parent.right
                         anchors.left:           parent.left
                         anchors.verticalCenter: parent.verticalCenter
                         spacing:                ScreenTools.defaultFontPixelHeight / 2
-                        implicitHeight:         Math.max(selectionRowLayout.height, actionRowLayout.height) + ScreenTools.defaultFontPixelHeight * 2
-                        implicitWidth:          Math.max(selectionRowLayout.width, actionRowLayout.width) + ScreenTools.defaultFontPixelHeight * 4
+                        implicitHeight:         Math.max(selectionRowLayout.height, actionRowLayout.height, modeRowLayout.height) + ScreenTools.defaultFontPixelHeight * 2
+                        implicitWidth:          Math.max(selectionRowLayout.width, actionRowLayout.width, modeRowLayout.width) + ScreenTools.defaultFontPixelHeight * 4
 
                         QGCLabel {
                             text:               qsTr("Multi Vehicle Selection")
@@ -188,6 +190,38 @@ Rectangle {
                                 text:                  qsTr("Pause")
                                 enabled:               multiVehicleList.pauseAvailable()
                                 onClicked:             _guidedController.confirmAction(_guidedController.actionMVPause)
+                                Layout.preferredWidth: ScreenTools.defaultFontPixelHeight * 2.75
+                                leftPadding:           0
+                                rightPadding:          0
+                            }
+                        }
+
+                        RowLayout {
+                            id:                modeRowLayout
+                            Layout.alignment:  Qt.AlignHCenter
+
+                            QGCButton {
+                                text:                  qsTr("RTL")
+                                enabled:               multiVehicleList.selectedVehicles.count > 0 && multiVehicleList.rtlAvailable()
+                                onClicked:             _guidedController.confirmAction(_guidedController.actionMVRTL)
+                                Layout.preferredWidth: ScreenTools.defaultFontPixelHeight * 2.75
+                                leftPadding:           0
+                                rightPadding:          0
+                            }
+
+                            QGCButton {
+                                text:                  qsTr("Auto")
+                                enabled:               multiVehicleList.selectedVehicles.count > 0 && multiVehicleList.autoAvailable()
+                                onClicked:             _guidedController.confirmAction(_guidedController.actionMVAuto)
+                                Layout.preferredWidth: ScreenTools.defaultFontPixelHeight * 2.75
+                                leftPadding:           0
+                                rightPadding:          0
+                            }
+
+                            QGCButton {
+                                text:                  qsTr("Guided")
+                                enabled:               multiVehicleList.selectedVehicles.count > 0 && multiVehicleList.guidedAvailable()
+                                onClicked:             _guidedController.confirmAction(_guidedController.actionMVGuided)
                                 Layout.preferredWidth: ScreenTools.defaultFontPixelHeight * 2.75
                                 leftPadding:           0
                                 rightPadding:          0

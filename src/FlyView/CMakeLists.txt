@@ -50,6 +50,7 @@ qt_add_qml_module(FlyViewModule
         GuidedValueSlider.qml
         MultiRotorChecklist.qml
         MultiVehicleList.qml
+        MultiVehicleSelection.qml
         ObstacleDistanceOverlay.qml
         ObstacleDistanceOverlayMap.qml
         ObstacleDistanceOverlayVideo.qml
