@@ -10,14 +10,14 @@
       "name": "default",
       "displayName": "Default (Debug)",
       "generator": "Ninja",
-      "binaryDir": "${sourceDir}/build",
+      "binaryDir": "${sourceDir}/output/build",
       "inherits": ["debug"]
     },
     {
       "name": "default-release",
       "displayName": "Default (Release)",
       "generator": "Ninja",
-      "binaryDir": "${sourceDir}/build",
+      "binaryDir": "${sourceDir}/output/build",
       "inherits": ["release"]
     },
     {

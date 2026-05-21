@@ -54,13 +54,21 @@ else()
     )
 endif()
 
-# NOTE: Using file(GLOB) for external dependency sources
-# CONFIGURE_DEPENDS ensures CMake re-runs if files are added/removed
-file(GLOB GPS_DRIVERS_SOURCES
-    CONFIGURE_DEPENDS
-    "${px4-gpsdrivers_SOURCE_DIR}/src/*.c"
-    "${px4-gpsdrivers_SOURCE_DIR}/src/*.cpp"
-    "${px4-gpsdrivers_SOURCE_DIR}/src/*.h"
+# Pinned px4-gpsdrivers sources (fixed CPM tag). Avoid file(GLOB CONFIGURE_DEPENDS):
+# Ninja runs "Re-checking globbed directories..." before every build, which is slow on
+# Windows and can freeze Qt Creator while cmake verifies globs.
+set(GPS_DRIVERS_SOURCES
+    ${px4-gpsdrivers_SOURCE_DIR}/src/ashtech.cpp
+    ${px4-gpsdrivers_SOURCE_DIR}/src/crc.cpp
+    ${px4-gpsdrivers_SOURCE_DIR}/src/emlid_reach.cpp
+    ${px4-gpsdrivers_SOURCE_DIR}/src/femtomes.cpp
+    ${px4-gpsdrivers_SOURCE_DIR}/src/gps_helper.cpp
+    ${px4-gpsdrivers_SOURCE_DIR}/src/mtk.cpp
+    ${px4-gpsdrivers_SOURCE_DIR}/src/nmea.cpp
+    ${px4-gpsdrivers_SOURCE_DIR}/src/rtcm.cpp
+    ${px4-gpsdrivers_SOURCE_DIR}/src/sbf.cpp
+    ${px4-gpsdrivers_SOURCE_DIR}/src/ubx.cpp
+    ${px4-gpsdrivers_SOURCE_DIR}/src/unicore.cpp
 )
 target_sources(${CMAKE_PROJECT_NAME}
     PRIVATE

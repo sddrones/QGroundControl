@@ -70,6 +70,26 @@
       }
     },
     {
+      "name": "windows-qtcreator-release",
+      "displayName": "Windows Qt Creator (IDE-friendly)",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/output/QtCreator-MSVC-Release",
+      "toolchainFile": "D:/Qt/6.10.2/msvc2022_64/lib/cmake/Qt6/qt.toolchain.cmake",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "CMAKE_PREFIX_PATH": "D:/Qt/6.10.2/msvc2022_64",
+        "CMAKE_MAKE_PROGRAM": "D:/Qt/Tools/Ninja/ninja.exe",
+        "QGC_USE_CACHE": "OFF",
+        "CMAKE_BUILD_PARALLEL_LEVEL": "8",
+        "QGC_BUILD_TESTING": "OFF"
+      },
+      "condition": {
+        "type": "equals",
+        "lhs": "${hostSystemName}",
+        "rhs": "Windows"
+      }
+    },
+    {
       "name": "windows-release",
       "displayName": "Windows Release",
       "generator": "Ninja",

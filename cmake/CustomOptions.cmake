@@ -28,7 +28,14 @@ set(QGC_SETTINGS_VERSION "9" CACHE STRING "Settings schema version")
 
 option(BUILD_SHARED_LIBS "Build using shared libraries" OFF)
 option(QGC_STABLE_BUILD "Stable release build (disables daily build features)" OFF)
-option(QGC_USE_CACHE "Enable compiler caching (ccache/sccache)" ON)
+if(WIN32)
+    # sccache + MSVC + Ninja: /showIncludes lines are not stripped from the build log and
+    # Qt Creator's Compile Output parser can freeze the UI on full builds.
+    option(QGC_USE_CACHE "Enable compiler caching (ccache/sccache; OFF recommended for Qt Creator)" OFF)
+else()
+    option(QGC_USE_CACHE "Enable compiler caching (ccache/sccache)" ON)
+endif()
+option(QGC_WINDOWS_BUILD_PARALLEL "Cap Ninja parallel jobs on Windows (reduces Qt Creator UI freezes)" ON)
 option(QGC_BUILD_INSTALLER "Build platform installers/packages" ON)
 
 # Debug-dependent options

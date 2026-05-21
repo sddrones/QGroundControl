@@ -89,12 +89,15 @@ endif()
 # Build GStreamer QML6 GL Library
 # ----------------------------------------------------------------------------
 
-# NOTE: Using file(GLOB) for external GStreamer plugin sources
-# CONFIGURE_DEPENDS ensures CMake re-runs if files are added/removed
-file(GLOB gstqml6gl_SRCS
-    CONFIGURE_DEPENDS
-    "${QGC_GST_QT6_PLUGIN_PATH}/*.cc"
-    "${QGC_GST_QT6_PLUGIN_PATH}/*.h"
+# Pinned GStreamer qt6 plugin sources for this gst-plugins-good version.
+# Avoid file(GLOB CONFIGURE_DEPENDS) — see GPS/CMakeLists.txt for rationale.
+set(gstqml6gl_SRCS
+    ${QGC_GST_QT6_PLUGIN_PATH}/gstplugin.cc
+    ${QGC_GST_QT6_PLUGIN_PATH}/gstqml6glsink.cc
+    ${QGC_GST_QT6_PLUGIN_PATH}/gstqsg6glnode.cc
+    ${QGC_GST_QT6_PLUGIN_PATH}/gstqt6element.cc
+    ${QGC_GST_QT6_PLUGIN_PATH}/gstqt6glutility.cc
+    ${QGC_GST_QT6_PLUGIN_PATH}/qt6glitem.cc
 )
 target_sources(gstqml6gl PRIVATE ${gstqml6gl_SRCS})
 

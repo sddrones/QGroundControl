@@ -39,6 +39,10 @@ set(CMAKE_POLICY_VERSION_MINIMUM ${CMAKE_MINIMUM_REQUIRED_VERSION})
 # Qt Creator / Windows when build dir is locked (CMake 3.30+).
 set(CMAKE_NINJA_RECOMPACT_AFTER_GENERATION OFF CACHE BOOL "Disable ninja recompact after generate" FORCE)
 
+# Third-party sources use explicit lists (not file(GLOB CONFIGURE_DEPENDS)) so Ninja
+# does not run "Re-checking globbed directories..." on every build — that step is
+# slow on Windows NTFS and can make Qt Creator appear frozen at [0/2].
+
 # ============================================================================
 # Custom Build Configuration
 # ============================================================================
@@ -84,6 +88,9 @@ include(Git)
 # ----------------------------------------------------------------------------
 if(QGC_USE_CACHE)
     qgc_config_caching()
+else()
+    unset(CMAKE_C_COMPILER_LAUNCHER CACHE)
+    unset(CMAKE_CXX_COMPILER_LAUNCHER CACHE)
 endif()
 
 # ----------------------------------------------------------------------------
@@ -141,6 +148,16 @@ else()
             endforeach()
         endif()
     endif()
+endif()
+
+# ----------------------------------------------------------------------------
+# MSVC diagnostic language (must be before project() for Ninja msvc_deps_prefix)
+# ----------------------------------------------------------------------------
+# On Chinese Windows, CMake may write a localized MSVC include prefix into rules.ninja.
+# Every /showIncludes line then floods Qt Creator's Compile Output and freezes the UI.
+if(WIN32 AND NOT DEFINED ENV{VSLANG})
+    set(ENV{VSLANG} 1033)
+    message(STATUS "QGC: VSLANG=1033 for MSVC (English cl.exe /showIncludes output)")
 endif()
 
 # ----------------------------------------------------------------------------

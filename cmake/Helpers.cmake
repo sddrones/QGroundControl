@@ -51,6 +51,9 @@ function(qgc_config_caching)
     if(QGC_CACHE_PROGRAM)
         get_filename_component(_cache_tool "${QGC_CACHE_PROGRAM}" NAME_WE)
         message(STATUS "QGC: Using ${_cache_tool} (${QGC_CACHE_PROGRAM})")
+        if(WIN32 AND _cache_tool STREQUAL "sccache")
+            message(STATUS "QGC: If Qt Creator freezes during build, clear CMAKE_CXX_COMPILER_LAUNCHER in the kit or set QGC_USE_CACHE=OFF")
+        endif()
         string(TOLOWER "${_cache_tool}" _cache_tool)
 
         if(_cache_tool STREQUAL "ccache")
@@ -78,8 +81,10 @@ function(qgc_config_caching)
             return()
         endif()
 
-        set(CMAKE_C_COMPILER_LAUNCHER "${QGC_CACHE_PROGRAM}" CACHE STRING "C compiler launcher" FORCE)
-        set(CMAKE_CXX_COMPILER_LAUNCHER "${QGC_CACHE_PROGRAM}" CACHE STRING "CXX compiler launcher" FORCE)
+        # Do not FORCE: Qt Creator users can clear CMAKE_*_COMPILER_LAUNCHER to disable
+        # sccache when the IDE freezes on first/full builds.
+        set(CMAKE_C_COMPILER_LAUNCHER "${QGC_CACHE_PROGRAM}" CACHE STRING "C compiler launcher")
+        set(CMAKE_CXX_COMPILER_LAUNCHER "${QGC_CACHE_PROGRAM}" CACHE STRING "CXX compiler launcher")
         # Linker launchers not currently used but available if needed
         # set(CMAKE_C_LINKER_LAUNCHER "${QGC_CACHE_PROGRAM}" CACHE STRING "C linker cache")
         # set(CMAKE_CXX_LINKER_LAUNCHER "${QGC_CACHE_PROGRAM}" CACHE STRING "CXX linker cache")

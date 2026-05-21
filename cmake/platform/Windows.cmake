@@ -7,6 +7,30 @@ if(NOT WIN32)
 endif()
 
 # ----------------------------------------------------------------------------
+# Cap parallel compile jobs (Qt Creator + MSVC can starve the UI thread when -j = all cores)
+# ----------------------------------------------------------------------------
+# VSLANG=1033 is set before project() in the root CMakeLists.txt so rules.ninja gets an
+# English msvc_deps_prefix at configure time.
+if(QGC_WINDOWS_BUILD_PARALLEL AND CMAKE_GENERATOR MATCHES "Ninja")
+    if(NOT CMAKE_BUILD_PARALLEL_LEVEL)
+        include(ProcessorCount)
+        cmake_host_system_information(RESULT _qgc_ncores QUERY NUMBER_OF_LOGICAL_CORES)
+        if(_qgc_ncores GREATER 6)
+            math(EXPR _qgc_jobs "${_qgc_ncores} - 2")
+        elseif(_qgc_ncores GREATER 2)
+            math(EXPR _qgc_jobs "${_qgc_ncores} - 1")
+        else()
+            set(_qgc_jobs 1)
+        endif()
+        if(_qgc_jobs LESS 1)
+            set(_qgc_jobs 1)
+        endif()
+        set(CMAKE_BUILD_PARALLEL_LEVEL "${_qgc_jobs}" CACHE STRING "Ninja -j on Windows (lower if Qt Creator stutters)")
+        message(STATUS "QGC: Windows Ninja parallel jobs = ${_qgc_jobs} (override with CMAKE_BUILD_PARALLEL_LEVEL)")
+    endif()
+endif()
+
+# ----------------------------------------------------------------------------
 # Windows-Specific Definitions
 # ----------------------------------------------------------------------------
 target_compile_definitions(${CMAKE_PROJECT_NAME}
