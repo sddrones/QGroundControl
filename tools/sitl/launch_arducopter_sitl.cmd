@@ -5,12 +5,14 @@ REM ArduPlane/QuadPlane heartbeats use a fixed-wing vehicle type, so QGC reports
 REM
 REM Copy ArduCopter.exe from Mission Planner or ArduPilot Windows SITL into this directory.
 REM Place it next to ArduPlane.exe. This repository does not include binaries.
+REM -w wipes eeprom.bin so WP_SPD and other values from default_params\copter_quad_sitl.parm take effect.
 REM =============================================================================
 
 set "SITL_DIR=%~dp0"
 set "DEFAULTS=%SITL_DIR%default_params\copter_quad_sitl.parm"
 
 "%SITL_DIR%ArduCopter.exe" ^
+  -w ^
   -Mquad ^
   -O45.46421100,9.19138300,40.00000000,90 ^
   -s1 ^

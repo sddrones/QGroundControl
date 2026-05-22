@@ -14,6 +14,15 @@ PILOT_TKOFF_ALT  1500
 # Avoid throttle failsafe warnings when SITL has no physical RC transmitter.
 FS_THR_ENABLE    0
 
-# Q_ENABLE is specific to ArduPlane QuadPlane. ArduCopter firmware usually has no such parameter, so --defaults may ignore it or report it as unknown.
-# Keep this line aligned with quadplane.parm. Remove it if the SITL console reports an unknown parameter.
-Q_ENABLE         1
+# --- Horizontal maximum speed ~100 m/s for SITL integration. Real quadrotors cannot reach this. ---
+# After changing this file, launch with -w or delete eeprom.bin under the sitl directory, otherwise old parameters override this file.
+# ArduCopter 4.5+: WP_SPD is in m/s.
+WP_SPD           100
+WP_ACCEL         50
+WP_SPD_UP        20
+WP_SPD_DN        20
+
+# Older firmware / compatibility alias in cm/s: 100 m/s = 10000.
+WPNAV_SPEED      10000
+LOIT_SPEED       10000
+WPNAV_ACCEL      1000
