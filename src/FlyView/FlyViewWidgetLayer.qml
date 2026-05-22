@@ -36,43 +36,70 @@ Item {
     property bool   _layoutSpacing:         ScreenTools.defaultFontPixelWidth
     property bool   _showSingleVehicleUI:   true
 
+    function _rightClusterTopInset() {
+        if (rightTopCluster.visible) {
+            return rightTopCluster.rightEdgeTopInset
+        }
+        return _layoutMargin
+    }
+
     QGCToolInsets {
         id:                     _totalToolInsets
         leftEdgeTopInset:       toolStrip.leftEdgeTopInset
         leftEdgeCenterInset:    toolStrip.leftEdgeCenterInset
         leftEdgeBottomInset:    virtualJoystickMultiTouch.visible ? virtualJoystickMultiTouch.leftEdgeBottomInset : parentToolInsets.leftEdgeBottomInset
-        rightEdgeTopInset:      topRightPanel.rightEdgeTopInset
-        rightEdgeCenterInset:   topRightPanel.rightEdgeCenterInset
+        rightEdgeTopInset:      _rightClusterTopInset()
+        rightEdgeCenterInset:   rightTopCluster.visible ? rightTopCluster.rightEdgeCenterInset : _layoutMargin
         rightEdgeBottomInset:   bottomRightRowLayout.rightEdgeBottomInset
         topEdgeLeftInset:       toolStrip.topEdgeLeftInset
         topEdgeCenterInset:     mapScale.topEdgeCenterInset
-        topEdgeRightInset:      topRightPanel.topEdgeRightInset
+        topEdgeRightInset:      rightTopCluster.visible ? rightTopCluster.topEdgeRightInset : _layoutMargin
         bottomEdgeLeftInset:    virtualJoystickMultiTouch.visible ? virtualJoystickMultiTouch.bottomEdgeLeftInset : parentToolInsets.bottomEdgeLeftInset
         bottomEdgeCenterInset:  bottomRightRowLayout.bottomEdgeCenterInset
         bottomEdgeRightInset:   virtualJoystickMultiTouch.visible ? virtualJoystickMultiTouch.bottomEdgeRightInset : bottomRightRowLayout.bottomEdgeRightInset
     }
 
-    FlyViewTopRightPanel {
-        id:                     topRightPanel
+    Item {
+        id:                     rightTopCluster
         anchors.top:            parent.top
         anchors.right:          parent.right
-        maximumHeight:          parent.height - (bottomRightRowLayout.height + _margins * 4)
+        visible:                !QGroundControl.videoManager.fullScreen
+                                && (combatRadar.visible || topRightPanel.visible || topRightColumnLayout.visible)
+        width:                  rightTopRow.width
+        height:                 rightTopRow.height
 
         property real topEdgeRightInset:    height + _layoutMargin
         property real rightEdgeTopInset:    width + _layoutMargin
         property real rightEdgeCenterInset: rightEdgeTopInset
-    }
 
-    FlyViewTopRightColumnLayout {
-        id:                 topRightColumnLayout
-        anchors.top:        parent.top
-        anchors.right:      parent.right
-        spacing:            _layoutSpacing
-        visible:           !topRightPanel.visible
+        Row {
+            id:                 rightTopRow
+            spacing:            _layoutMargin
 
-        property real topEdgeRightInset:    childrenRect.height + _layoutMargin
-        property real rightEdgeTopInset:    width + _layoutMargin
-        property real rightEdgeCenterInset: rightEdgeTopInset
+            FlyViewCombatRadar {
+                id:             combatRadar
+                visible:        QGroundControl.videoManager.strikeTargetTrackingEnabled
+            }
+
+            FlyViewTopRightPanel {
+                id:                     topRightPanel
+                maximumHeight:          _root.height - (bottomRightRowLayout.height + _margins * 4)
+
+                property real topEdgeRightInset:    rightTopCluster.topEdgeRightInset
+                property real rightEdgeTopInset:    rightTopCluster.rightEdgeTopInset
+                property real rightEdgeCenterInset: rightTopCluster.rightEdgeCenterInset
+            }
+
+            FlyViewTopRightColumnLayout {
+                id:                 topRightColumnLayout
+                spacing:            _layoutSpacing
+                visible:            !topRightPanel.visible
+
+                property real topEdgeRightInset:    rightTopCluster.topEdgeRightInset
+                property real rightEdgeTopInset:    rightTopCluster.rightEdgeTopInset
+                property real rightEdgeCenterInset: rightTopCluster.rightEdgeCenterInset
+            }
+        }
     }
 
     FlyViewBottomRightRowLayout {

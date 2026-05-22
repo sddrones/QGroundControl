@@ -308,6 +308,8 @@ public:
     /// Command vehicle to move to specified location (altitude is ignored)
     /// @param ignoreMaxGoToDistance If true, skip Fly View maxGoToLocationDistance (used by automated strike mission).
     Q_INVOKABLE void guidedModeGotoLocation(const QGeoCoordinate& gotoCoord, double forwardFlightLoiterRadius = 0.0f, bool ignoreMaxGoToDistance = false);
+    /// C++ only: optional guided horizontal speed (m/s) for DO_CHANGE_SPEED + DO_REPOSITION.
+    void guidedModeGotoLocationWithGroundSpeed(const QGeoCoordinate& gotoCoord, double forwardFlightLoiterRadius, bool ignoreMaxGoToDistance, double gotoGroundSpeedMps);
 
     /// Command vehicle to change altitude
     ///     @param altitudeChange If > 0, go up by amount specified, if < 0, go down by amount specified

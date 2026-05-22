@@ -17,6 +17,7 @@ SettingsPage {
     property Fact   _enableMultiVehiclePanel:               _settingsManager.appSettings.enableMultiVehiclePanel
     property Fact   _targetTrackingEnabled:                 _flyViewSettings.targetTrackingEnabled
     property Fact   _targetUdpListenPort:                   _flyViewSettings.targetUdpListenPort
+    property Fact   _strikeGuidedGroundSpeedMps:            _flyViewSettings.strikeGuidedGroundSpeedMps
     property Fact   _showAdditionalIndicatorsCompass:       _flyViewSettings.showAdditionalIndicatorsCompass
     property Fact   _lockNoseUpCompass:                     _flyViewSettings.lockNoseUpCompass
     property Fact   _guidedMinimumAltitude:                 _flyViewSettings.guidedMinimumAltitude
@@ -78,6 +79,13 @@ SettingsPage {
             fact:               _targetUdpListenPort
             visible:            _targetUdpListenPort.visible
             enabled:            _targetTrackingEnabled.rawValue
+        }
+
+        LabelledFactTextField {
+            Layout.fillWidth:   true
+            label:              qsTr("Strike Guided Ground Speed")
+            fact:               _strikeGuidedGroundSpeedMps
+            visible:            _strikeGuidedGroundSpeedMps.visible
         }
 
         FactCheckBoxSlider {

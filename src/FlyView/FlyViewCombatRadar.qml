@@ -7,9 +7,12 @@ import QGroundControl.Controls
 
 Rectangle {
     id: radarRoot
-    width: ScreenTools.defaultFontPixelHeight * 12
-    height: width + titleLabel.implicitHeight + distanceLabel.implicitHeight + ScreenTools.defaultFontPixelHeight
-    radius: ScreenTools.defaultFontPixelHeight / 2
+
+    readonly property real _scaleFactor: 2 / 3
+
+    width: ScreenTools.defaultFontPixelHeight * 12 * _scaleFactor
+    height: width + titleLabel.implicitHeight + distanceLabel.implicitHeight + ScreenTools.defaultFontPixelHeight * _scaleFactor
+    radius: ScreenTools.defaultFontPixelHeight / 2 * _scaleFactor
     color: Qt.rgba(0.08, 0.10, 0.12, 0.75)
     border.width: 1
     border.color: Qt.rgba(1, 1, 1, 0.20)
@@ -80,8 +83,8 @@ Rectangle {
 
     ColumnLayout {
         anchors.fill: parent
-        anchors.margins: ScreenTools.defaultFontPixelHeight / 3
-        spacing: ScreenTools.defaultFontPixelHeight / 6
+        anchors.margins: ScreenTools.defaultFontPixelHeight / 3 * radarRoot._scaleFactor
+        spacing: ScreenTools.defaultFontPixelHeight / 6 * radarRoot._scaleFactor
 
         QGCLabel {
             id: titleLabel
@@ -89,12 +92,13 @@ Rectangle {
             text: qsTr("Combat Radar")
             color: "white"
             font.bold: true
+            font.pointSize: ScreenTools.smallFontPointSize
         }
 
         Canvas {
             id: radarCanvas
             Layout.alignment: Qt.AlignHCenter
-            Layout.preferredWidth: radarRoot.width - ScreenTools.defaultFontPixelHeight
+            Layout.preferredWidth: radarRoot.width - ScreenTools.defaultFontPixelHeight * radarRoot._scaleFactor
             Layout.preferredHeight: Layout.preferredWidth
 
             function toPoint(bearingDeg, distanceMeters, maxRangeMeters, radius) {
@@ -130,12 +134,6 @@ Rectangle {
                 ctx.lineTo(cx, cy + radius)
                 ctx.stroke()
 
-                // Friendly aircraft at radar center.
-                ctx.fillStyle = "#3A8DFF"
-                ctx.beginPath()
-                ctx.arc(cx, cy, 5, 0, Math.PI * 2, false)
-                ctx.fill()
-
                 if (radarRoot._canDrawTarget) {
                     const reference = (radarRoot._lockedReferenceCoordinate && radarRoot._lockedReferenceCoordinate.isValid)
                         ? radarRoot._lockedReferenceCoordinate
@@ -148,9 +146,9 @@ Rectangle {
                         ? toPoint(targetBearing, targetDistance, displayRange, radius)
                         : Qt.point(cx, cy - radius * 0.75)
                     if (radarRoot._targetBlinkOn) {
-                        ctx.fillStyle = "#FF3030"
+                        ctx.fillStyle = "#FF8C00"
                         ctx.beginPath()
-                        ctx.arc(targetPoint.x, targetPoint.y, 5, 0, Math.PI * 2, false)
+                        ctx.arc(targetPoint.x, targetPoint.y, 3.5, 0, Math.PI * 2, false)
                         ctx.fill()
                     }
                 }
@@ -160,6 +158,7 @@ Rectangle {
         QGCLabel {
             id: distanceLabel
             Layout.alignment: Qt.AlignHCenter
+            font.pointSize: ScreenTools.smallFontPointSize
             text: _hasTargetCoordinate
                   ? qsTr("Distance: %1 m  BRG: %2°")
                         .arg(Math.round(_distanceMeters()))

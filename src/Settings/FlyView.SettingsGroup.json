@@ -129,7 +129,17 @@
     "type":             "uint32",
     "min":              1,
     "max":              65535,
-    "default":          5603
+    "default":          5901
+},
+{
+    "name":             "strikeGuidedGroundSpeedMps",
+    "shortDesc":        "Strike mission guided ground speed",
+    "longDesc":         "Horizontal speed (m/s) sent via MAV_CMD_DO_CHANGE_SPEED and DO_REPOSITION during strike / guided goto.",
+    "type":             "double",
+    "units":            "m/s",
+    "default":          100,
+    "min":              1,
+    "max":              200
 }
 ]
 }

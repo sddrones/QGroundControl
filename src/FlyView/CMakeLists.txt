@@ -25,7 +25,6 @@ qt_add_qml_module(FlyViewModule
         FlyViewAdditionalCustomActionsList.qml
         FlyViewBottomRightRowLayout.qml
         FlyViewCombatRadar.qml
-        FlyViewStrikeCommandPanel.qml
         FlyViewCustomLayer.qml
         FlyViewInsetViewer.qml
         FlyViewInstrumentPanel.qml

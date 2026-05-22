@@ -19,6 +19,16 @@ Rectangle {
     property bool _settingEnableMVPanel:    QGroundControl.settingsManager.appSettings.enableMultiVehiclePanel.value
     property var   vehicles:                QGroundControl.multiVehicleManager.vehicles
     property var   selectedVehicles:        QGroundControl.multiVehicleManager.selectedVehicles
+    property var   _videoManager:           QGroundControl.videoManager
+    property var   _strikeMission:          _videoManager.strikeMission
+
+    function _selectedStrikeVehicleIds() {
+        var ids = []
+        for (var i = 0; i < selectedVehicles.count; i++) {
+            ids.push(selectedVehicles.get(i).id)
+        }
+        return ids
+    }
     property real  contentWidth:            Math.max(
                                                 multiVehicleList.implicitWidth,
                                                 swipeViewContainer.implicitWidth
@@ -51,10 +61,6 @@ Rectangle {
                 .join(", ")
                 return qsTr("Selected: ") + ids
             }
-        }
-
-        FlyViewCombatRadar {
-            Layout.alignment: Qt.AlignHCenter
         }
 
         MultiVehicleList {
@@ -123,8 +129,8 @@ Rectangle {
                         anchors.left:           parent.left
                         anchors.verticalCenter: parent.verticalCenter
                         spacing:                ScreenTools.defaultFontPixelHeight / 2
-                        implicitHeight:         Math.max(selectionRowLayout.height, actionRowLayout.height, modeRowLayout.height) + ScreenTools.defaultFontPixelHeight * 2
-                        implicitWidth:          Math.max(selectionRowLayout.width, actionRowLayout.width, modeRowLayout.width) + ScreenTools.defaultFontPixelHeight * 4
+                        implicitHeight:         Math.max(selectionRowLayout.height, actionRowLayout.height, modeRowLayout.height, strikeActionRowLayout.height) + ScreenTools.defaultFontPixelHeight * 2
+                        implicitWidth:          Math.max(selectionRowLayout.width, actionRowLayout.width, modeRowLayout.width, strikeActionRowLayout.width) + ScreenTools.defaultFontPixelHeight * 4
 
                         QGCLabel {
                             text:               qsTr("Multi Vehicle Selection")
@@ -223,6 +229,34 @@ Rectangle {
                                 enabled:               multiVehicleList.selectedVehicles.count > 0 && multiVehicleList.guidedAvailable()
                                 onClicked:             _guidedController.confirmAction(_guidedController.actionMVGuided)
                                 Layout.preferredWidth: ScreenTools.defaultFontPixelHeight * 2.75
+                                leftPadding:           0
+                                rightPadding:          0
+                            }
+                        }
+
+                        RowLayout {
+                            id:                 strikeActionRowLayout
+                            Layout.alignment:     Qt.AlignHCenter
+                            visible:              _videoManager.strikeTargetTrackingEnabled
+                            spacing:              ScreenTools.defaultFontPixelWidth
+
+                            QGCButton {
+                                text:                  qsTr("Start Intercept")
+                                enabled:               !_strikeMission.missionActive
+                                                         && _videoManager.strikeTargetLatestCoordinate.isValid
+                                                         && multiVehicleList.selectedVehicles.count > 0
+                                onClicked:             _guidedController.confirmAction(_guidedController.actionStrikeStart,
+                                                                                       topRightPanel._selectedStrikeVehicleIds())
+                                Layout.preferredWidth: ScreenTools.defaultFontPixelHeight * 4.5
+                                leftPadding:           0
+                                rightPadding:          0
+                            }
+
+                            QGCButton {
+                                text:                  qsTr("Cancel Intercept")
+                                enabled:               _strikeMission.missionActive
+                                onClicked:             _guidedController.confirmAction(_guidedController.actionStrikeCancel)
+                                Layout.preferredWidth: ScreenTools.defaultFontPixelHeight * 4.5
                                 leftPadding:           0
                                 rightPadding:          0
                             }

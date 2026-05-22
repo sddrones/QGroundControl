@@ -1,4 +1,6 @@
 #include "StrikeMissionController.h"
+#include "StrikeIntercept.h"
+#include "Fact.h"
 #include "MultiVehicleManager.h"
 #include "ParameterManager.h"
 #include "QGCApplication.h"
@@ -88,8 +90,13 @@ static bool strikeSkipGroundSpeedChangeForPlaneHover(Vehicle *v)
 }
 
 constexpr int kStrikeMissionTickIntervalMs = 1000;
-constexpr qint64 kStrikeGotoMinIntervalMs = 1000;
+constexpr qint64 kStrikeGotoMinIntervalMs = 2000;
 constexpr double kStrikeUdpDestMoveResendM = 20.0;
+
+double strikeGuidedGroundSpeedFromSettings()
+{
+    return SettingsManager::instance()->flyViewSettings()->strikeGuidedGroundSpeedMps()->rawValue().toDouble();
+}
 
 } // namespace
 
@@ -119,27 +126,32 @@ double StrikeMissionController::_strikeGuidedMaxGroundSpeedMps(Vehicle *vehicle)
         return NAN;
     }
 
-    double v = vehicle->maximumHorizontalSpeedMultirotor();
-    if (std::isfinite(v) && v >= 0.5) {
-        return v;
+    // Uses max(WP_SPD, WPNAV_SPEED, …) via firmware plugin (see apmCopterMaximumHorizontalSpeedMps).
+    const double pluginMps = vehicle->maximumHorizontalSpeedMultirotor();
+    if (std::isfinite(pluginMps) && pluginMps >= 0.5) {
+        return pluginMps;
     }
 
     ParameterManager *const pm = vehicle->parameterManager();
     const int comp = ParameterManager::defaultComponentId;
 
-    v = _paramSpeedMps(pm, comp, QStringLiteral("WPNAV_SPEED"), 0.01);
-    if (std::isfinite(v) && v >= 0.5) {
-        return v;
+    double maxMps = NAN;
+    auto consider = [&](const QString &name, double scale) {
+        const double s = _paramSpeedMps(pm, comp, name, scale);
+        if (std::isfinite(s) && s >= 0.5) {
+            maxMps = std::isfinite(maxMps) ? qMax(maxMps, s) : s;
+        }
+    };
+    consider(QStringLiteral("WP_SPD"), 1.0);
+    consider(QStringLiteral("WPNAV_SPEED"), 0.01);
+    consider(QStringLiteral("WPNAV_LOIT_SPEED"), 0.01);
+    consider(QStringLiteral("LOIT_SPEED"), 0.01);
+    consider(QStringLiteral("WP_SPEED"), 1.0);
+    if (std::isfinite(maxMps)) {
+        return maxMps;
     }
-    v = _paramSpeedMps(pm, comp, QStringLiteral("WPNAV_LOIT_SPEED"), 0.01);
-    if (std::isfinite(v) && v >= 0.5) {
-        return v;
-    }
-    v = _paramSpeedMps(pm, comp, QStringLiteral("WP_SPEED"), 1.0);
-    if (std::isfinite(v) && v >= 0.5) {
-        return v;
-    }
-    v = _paramHorizontalSpeedHeuristicMps(pm, comp, QStringLiteral("Q_WP_SPEED"));
+
+    double v = _paramHorizontalSpeedHeuristicMps(pm, comp, QStringLiteral("Q_WP_SPEED"));
     if (std::isfinite(v) && v >= 0.5) {
         return v;
     }
@@ -210,16 +222,39 @@ void StrikeMissionController::_rebuildPathsVariant()
 
 QGeoCoordinate StrikeMissionController::_strikeWaypointCoordinate() const
 {
-    QGeoCoordinate c = _videoManager->strikeTargetLatestCoordinate();
-    if (!c.isValid()) {
+    return _strikeWaypointCoordinateForVehicle(nullptr);
+}
+
+QGeoCoordinate StrikeMissionController::_strikeWaypointCoordinateForVehicle(Vehicle *vehicle) const
+{
+    const QGeoCoordinate target = _videoManager->strikeTargetLatestCoordinate();
+    if (!target.isValid()) {
         return {};
     }
-    const double alt = c.altitude();
-    // Only offset AMSL when UDP sent a finite altitude; default 0 was misread as "sea level" → -100 m.
-    if (std::isfinite(alt)) {
-        c.setAltitude(alt - kAltitudeBelowTargetMeters);
+    const double alt = target.altitude();
+    if (!std::isfinite(alt) || qIsNaN(alt)) {
+        return {};
     }
-    return c;
+
+    const double interceptorSpeedMps = strikeGuidedGroundSpeedFromSettings();
+    if (!vehicle || !vehicle->coordinate().isValid() || interceptorSpeedMps < 0.5) {
+        QGeoCoordinate c = target;
+        c.setAltitude(alt - kAltitudeBelowTargetMeters);
+        return c;
+    }
+
+    const QGeoCoordinate wp = StrikeIntercept::guidedWaypointForIntercept(
+            vehicle->coordinate(),
+            target,
+            _videoManager->strikeTargetKinematics(),
+            interceptorSpeedMps,
+            kAltitudeBelowTargetMeters);
+    if (!wp.isValid() || !std::isfinite(wp.altitude()) || qIsNaN(wp.altitude())) {
+        QGeoCoordinate c = target;
+        c.setAltitude(alt - kAltitudeBelowTargetMeters);
+        return c;
+    }
+    return wp;
 }
 
 void StrikeMissionController::_rtlAllParticipants()
@@ -315,6 +350,10 @@ void StrikeMissionController::startMission(const QVariantList &vehicleIds)
         qgcApp()->showAppMessage(tr("No valid strike target coordinate is currently available."));
         return;
     }
+    if (!std::isfinite(targetCoord.altitude()) || qIsNaN(targetCoord.altitude())) {
+        qgcApp()->showAppMessage(tr("Strike target is missing a valid altitude: the UDP packet must provide altitudeM (AMSL altitude in meters)."));
+        return;
+    }
 
     _participantIds = ids;
     _rebuildParticipantVariant();
@@ -324,6 +363,7 @@ void StrikeMissionController::startMission(const QVariantList &vehicleIds)
     }
     _lastStrikeGotoDestByVehicleId.clear();
     _lastStrikeGotoCommandMsByVehicleId.clear();
+    _lastStrikeGuidedSpeedInfoMps.clear();
 
     _missionActive = true;
     _strikeGotoDiagTick = 0;
@@ -364,13 +404,26 @@ void StrikeMissionController::startMission(const QVariantList &vehicleIds)
         if (!_missionActive) {
             return;
         }
+        const QGeoCoordinate strikeWp = _strikeWaypointCoordinate();
         for (int id : std::as_const(_participantIds)) {
             Vehicle *v = _vehicleForId(id);
             if (!v) {
                 continue;
             }
-            const double relAlt = qMax(v->minimumTakeoffAltitudeMeters(), 15.0);
-            v->guidedModeTakeoff(relAlt);
+            double takeoffRel = qMax(v->minimumTakeoffAltitudeMeters(), 15.0);
+            if (strikeWp.isValid() && std::isfinite(strikeWp.altitude())) {
+                const QGeoCoordinate home = v->homePosition();
+                if (home.isValid() && std::isfinite(home.altitude()) && !qIsNaN(home.altitude())) {
+                    const double strikeRel = strikeWp.altitude() - home.altitude();
+                    if (std::isfinite(strikeRel)) {
+                        takeoffRel = qMax(takeoffRel, qMax(kGotoMinRelAltMeters, strikeRel));
+                    }
+                }
+            }
+            qCInfo(strikeMissionControllerLog)
+                    << "[StrikeMission] takeoff vehicle" << v->id() << "rel_alt_m" << takeoffRel
+                    << "strike_wp_amsl_m" << strikeWp.altitude();
+            v->guidedModeTakeoff(takeoffRel);
         }
     });
 
@@ -413,17 +466,28 @@ void StrikeMissionController::_tryStartGotoPhaseWithRetry(int attempt)
                     << kGotoMinRelAltMeters << "m; sending GOTO anyway";
         }
 
-        const QGeoCoordinate dest = _strikeWaypointCoordinate();
-        if (dest.isValid()) {
-            for (int id : std::as_const(_participantIds)) {
-                Vehicle *v = _vehicleForId(id);
-                if (!v || !v->coordinate().isValid()) {
-                    continue;
-                }
-                qCInfo(strikeMissionControllerLog)
-                        << "[StrikeMission] goto phase start vehicle" << v->id()
-                        << "horizontal_dist_to_strike_wp_m" << v->coordinate().distanceTo(dest);
+        for (int id : std::as_const(_participantIds)) {
+            Vehicle *v = _vehicleForId(id);
+            if (!v || !v->coordinate().isValid()) {
+                continue;
             }
+            const QGeoCoordinate dest = _strikeWaypointCoordinateForVehicle(v);
+            if (!dest.isValid()) {
+                continue;
+            }
+            qCInfo(strikeMissionControllerLog)
+                    << "[StrikeMission] goto phase start vehicle" << v->id()
+                    << "horizontal_dist_to_intercept_wp_m" << v->coordinate().distanceTo(dest);
+        }
+
+        for (int id : std::as_const(_participantIds)) {
+            Vehicle *v = _vehicleForId(id);
+            if (!v) {
+                continue;
+            }
+            const double mps = strikeGuidedGroundSpeedFromSettings();
+            _forceStrikeNavSpeedParams(v, mps);
+            _lastStrikeGuidedSpeedInfoMps.remove(id);
         }
 
         _sendGotoAll();
@@ -434,6 +498,64 @@ void StrikeMissionController::_tryStartGotoPhaseWithRetry(int attempt)
     QTimer::singleShot(kGotoPhaseRetryIntervalMs, this, [this, attempt]() {
         _tryStartGotoPhaseWithRetry(attempt + 1);
     });
+}
+
+void StrikeMissionController::_forceStrikeNavSpeedParams(Vehicle *vehicle, double targetMps)
+{
+    if (!vehicle || !vehicle->apmFirmware() || !vehicle->multiRotor() || vehicle->inFwdFlight()) {
+        return;
+    }
+    if (!std::isfinite(targetMps) || targetMps < 0.5) {
+        return;
+    }
+
+    ParameterManager *const pm = vehicle->parameterManager();
+    const int comp = ParameterManager::defaultComponentId;
+    const double wpNavCmS = targetMps * 100.0;
+
+    static const QString kWpNavSpeed = QStringLiteral("WPNAV_SPEED");
+    static const QString kWpSpd = QStringLiteral("WP_SPD");
+    const bool hasWpNav = pm->parameterExists(comp, kWpNavSpeed);
+    const bool hasWpSpd = pm->parameterExists(comp, kWpSpd);
+    const double wpNavMps = hasWpNav ? _paramSpeedMps(pm, comp, kWpNavSpeed, 0.01) : NAN;
+    const double wpSpdMps = hasWpSpd ? _paramSpeedMps(pm, comp, kWpSpd, 1.0) : NAN;
+    const bool wpNavLow = hasWpNav && (!std::isfinite(wpNavMps) || wpNavMps < targetMps - 0.5);
+    const bool wpSpdLow = hasWpSpd && (!std::isfinite(wpSpdMps) || wpSpdMps < targetMps - 0.5);
+
+    auto forceAtLeast = [pm, comp](const QString &name, double raw, double minRaw) {
+        if (!pm->parameterExists(comp, name)) {
+            return;
+        }
+        Fact *const fact = pm->getParameter(comp, name);
+        if (fact->rawValue().toDouble() < minRaw) {
+            fact->setRawValue(raw);
+        }
+    };
+
+    // ArduCopter 4.6+: always sync WP_SPD to strike target (UI may show 100 while FC still uses older value).
+    if (hasWpSpd) {
+        Fact *const wpSpdFact = pm->getParameter(comp, kWpSpd);
+        if (qAbs(wpSpdFact->rawValue().toDouble() - targetMps) > 0.5) {
+            wpSpdFact->setRawValue(targetMps);
+        }
+    }
+
+    if (!wpNavLow && !wpSpdLow) {
+        return;
+    }
+
+    if (wpNavLow) {
+        forceAtLeast(kWpNavSpeed, wpNavCmS, wpNavCmS - 50.0);
+        forceAtLeast(QStringLiteral("LOIT_SPEED"), wpNavCmS, wpNavCmS - 50.0);
+        forceAtLeast(QStringLiteral("WPNAV_LOIT_SPEED"), wpNavCmS, wpNavCmS - 50.0);
+    }
+    if (wpSpdLow) {
+        forceAtLeast(kWpSpd, targetMps, targetMps - 0.5);
+    }
+
+    qCInfo(strikeMissionControllerLog)
+            << "[StrikeMission] vehicle" << vehicle->id() << "raised nav params toward" << targetMps << "m/s"
+            << "was_WPNAV_mps" << wpNavMps << "was_WP_SPD_mps" << wpSpdMps;
 }
 
 void StrikeMissionController::_applyStrikeGuidedMaxGroundSpeed(Vehicle *vehicle)
@@ -451,47 +573,57 @@ void StrikeMissionController::_applyStrikeGuidedMaxGroundSpeed(Vehicle *vehicle)
     if (strikeSkipGroundSpeedChangeForPlaneHover(vehicle)) {
         return;
     }
-    const double maxMps = _strikeGuidedMaxGroundSpeedMps(vehicle);
-    if (!std::isfinite(maxMps) || maxMps < 0.5) {
+    const double paramMps = _strikeGuidedMaxGroundSpeedMps(vehicle);
+    double commandMps = strikeGuidedGroundSpeedFromSettings();
+    if (std::isfinite(paramMps) && paramMps > commandMps) {
+        commandMps = paramMps;
+    }
+    if (!std::isfinite(commandMps) || commandMps < 0.5) {
         qCDebug(strikeMissionControllerLog)
                 << "[StrikeMission] vehicle" << vid
-                << "skip max ground speed: no valid speed cap (m/s)" << maxMps
+                << "skip max ground speed: no valid speed cap (m/s)" << commandMps
                 << "MAV_AUTOPILOT" << static_cast<int>(vehicle->firmwareType())
                 << "MAV_TYPE" << static_cast<int>(vehicle->vehicleType())
                 << "apmFirmware" << vehicle->apmFirmware() << "px4Firmware" << vehicle->px4Firmware();
         return;
     }
-    vehicle->guidedModeChangeGroundSpeedMetersSecond(maxMps);
 
-    constexpr double kSpeedLogEpsMps = 0.05;
+    constexpr double kSpeedSendEpsMps = 0.05;
     const auto prevIt = _lastStrikeGuidedSpeedInfoMps.constFind(vid);
-    const bool speedChangedForLog = (prevIt == _lastStrikeGuidedSpeedInfoMps.cend())
-            || (qAbs(prevIt.value() - maxMps) > kSpeedLogEpsMps);
-    if (speedChangedForLog) {
-        _lastStrikeGuidedSpeedInfoMps.insert(vid, maxMps);
-        qCInfo(strikeMissionControllerLog)
-                << "[StrikeMission] vehicle" << vid << "guided ground speed set to max (m/s):" << maxMps;
+    const bool speedChanged = (prevIt == _lastStrikeGuidedSpeedInfoMps.cend())
+            || (qAbs(prevIt.value() - commandMps) > kSpeedSendEpsMps);
+    if (!speedChanged) {
+        return;
     }
+
+    _forceStrikeNavSpeedParams(vehicle, commandMps);
+    vehicle->guidedModeChangeGroundSpeedMetersSecond(commandMps);
+    _lastStrikeGuidedSpeedInfoMps.insert(vid, commandMps);
+    qCInfo(strikeMissionControllerLog)
+            << "[StrikeMission] vehicle" << vid << "guided ground speed (m/s):" << commandMps
+            << "param_read_mps" << paramMps;
 }
 
 void StrikeMissionController::_sendGotoAll()
 {
-    const QGeoCoordinate dest = _strikeWaypointCoordinate();
-    if (!dest.isValid()) {
-        qCWarning(strikeMissionControllerLog) << "[StrikeMission] _sendGotoAll: strike waypoint invalid (UDP target missing?)";
+    const QGeoCoordinate rawEnemy = _videoManager->strikeTargetLatestCoordinate();
+    if (!rawEnemy.isValid() || !std::isfinite(rawEnemy.altitude()) || qIsNaN(rawEnemy.altitude())) {
+        qCWarning(strikeMissionControllerLog)
+                << "[StrikeMission] _sendGotoAll: strike waypoint invalid (need UDP lat/lon + altitudeM AMSL)";
         return;
     }
 
     ++_strikeGotoDiagTick;
     if (_strikeGotoDiagTick % 10 == 0) {
-        const QGeoCoordinate rawEnemy = _videoManager->strikeTargetLatestCoordinate();
+        const StrikeIntercept::Kinematics kin = _videoManager->strikeTargetKinematics();
         for (int id : std::as_const(_participantIds)) {
             Vehicle *v = _vehicleForId(id);
             if (!v || !v->coordinate().isValid()) {
                 continue;
             }
+            const QGeoCoordinate dest = _strikeWaypointCoordinateForVehicle(v);
             const QGeoCoordinate home = v->homePosition();
-            const double dVehWp = v->coordinate().distanceTo(dest);
+            const double dVehWp = dest.isValid() ? v->coordinate().distanceTo(dest) : -1.0;
             const double dVehHome = home.isValid() ? v->coordinate().distanceTo(home) : -1.0;
             const double dHomeUdp = (home.isValid() && rawEnemy.isValid()) ? home.distanceTo(rawEnemy) : -1.0;
             const double dHomeWp = home.isValid() ? home.distanceTo(dest) : -1.0;
@@ -511,7 +643,9 @@ void StrikeMissionController::_sendGotoAll()
                     << "(NAV_CONTROLLER wp_dist; not always equal to dist_vehicle_to_strike_wp_m e.g. RTL)"
                     << "goto_fwd_loiter_rad_m" << strikeGotoForwardFlightLoiterRadForVehicle(v)
                     << "udp_deg" << rawEnemy.latitude() << rawEnemy.longitude()
-                    << "strike_wp_deg" << dest.latitude() << dest.longitude();
+                    << "strike_wp_deg" << dest.latitude() << dest.longitude()
+                    << "target_speed_mps" << (kin.valid ? kin.speedMps : -1.0)
+                    << "target_course_deg" << (kin.valid ? kin.courseDegFromNorth : -1.0);
         }
     }
 
@@ -520,13 +654,17 @@ void StrikeMissionController::_sendGotoAll()
         if (!v || !v->coordinate().isValid()) {
             continue;
         }
-        _applyStrikeGuidedMaxGroundSpeed(v);
-
+        const QGeoCoordinate dest = _strikeWaypointCoordinateForVehicle(v);
+        if (!dest.isValid() || !std::isfinite(dest.altitude()) || qIsNaN(dest.altitude())) {
+            continue;
+        }
         const double fwdLoiterRad = strikeGotoForwardFlightLoiterRadForVehicle(v);
         if (!_strikeSendGuidedGotoThisTick(v, dest)) {
             continue;
         }
-        v->guidedModeGotoLocation(dest, fwdLoiterRad, true);
+        _forceStrikeNavSpeedParams(v, strikeGuidedGroundSpeedFromSettings());
+        _applyStrikeGuidedMaxGroundSpeed(v);
+        v->guidedModeGotoLocationWithGroundSpeed(dest, fwdLoiterRad, true, strikeGuidedGroundSpeedFromSettings());
         _lastStrikeGotoDestByVehicleId.insert(id, dest);
         _lastStrikeGotoCommandMsByVehicleId.insert(id, QDateTime::currentMSecsSinceEpoch());
     }

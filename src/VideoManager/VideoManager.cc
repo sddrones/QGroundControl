@@ -79,6 +79,7 @@ VideoManager::VideoManager(QObject *parent)
 
     connect(_strikeTargetUdpBridge, &StrikeTargetUdpBridge::latestCoordinateChanged, this, [this]() {
         _strikeTargetLatestCoordinate = _strikeTargetUdpBridge->latestCoordinate();
+        _strikeTargetKinematics = _strikeTargetUdpBridge->latestKinematics();
         emit strikeTargetLatestCoordinateChanged();
     });
     connect(_strikeTargetUdpBridge, &StrikeTargetUdpBridge::latestTargetIdChanged, this, [this]() {
@@ -89,46 +90,6 @@ VideoManager::VideoManager(QObject *parent)
         _strikeTargetTrajectory = _strikeTargetUdpBridge->trajectory();
         _strikeTargetTrajectorySegments = _strikeTargetUdpBridge->trajectorySegments();
         emit strikeTargetTrajectoryChanged();
-    });
-    connect(_strikeTargetUdpBridge, &StrikeTargetUdpBridge::targetAppeared, this, [this](const QString &targetId) {
-        QString appearMessage = QObject::tr("Target %1 appeared.").arg(targetId);
-
-        QGeoCoordinate from;
-        if (_activeVehicle && _activeVehicle->coordinate().isValid()) {
-            from = _activeVehicle->coordinate();
-        } else {
-            from = QGroundControlQmlGlobal::flightMapPosition();
-        }
-
-        const QGeoCoordinate to = _strikeTargetUdpBridge->latestCoordinate();
-        if (from.isValid() && to.isValid()) {
-            const double distanceKm = from.distanceTo(to) / 1000.0;
-            const double azimuth = std::fmod(from.azimuthTo(to) + 360.0, 360.0);
-            QString direction = QObject::tr("unknown direction");
-            if (azimuth >= 337.5 || azimuth < 22.5) {
-                direction = QObject::tr("north");
-            } else if (azimuth < 67.5) {
-                direction = QObject::tr("northeast");
-            } else if (azimuth < 112.5) {
-                direction = QObject::tr("east");
-            } else if (azimuth < 157.5) {
-                direction = QObject::tr("southeast");
-            } else if (azimuth < 202.5) {
-                direction = QObject::tr("south");
-            } else if (azimuth < 247.5) {
-                direction = QObject::tr("southwest");
-            } else if (azimuth < 292.5) {
-                direction = QObject::tr("west");
-            } else {
-                direction = QObject::tr("northwest");
-            }
-            appearMessage = QObject::tr("Target %1 appeared %3 km to the %2.")
-                                .arg(targetId)
-                                .arg(direction)
-                                .arg(QString::number(distanceKm, 'f', 2));
-        }
-
-        qgcApp()->showAppMessage(appearMessage);
     });
     connect(_strikeTargetUdpBridge, &StrikeTargetUdpBridge::targetAppeared, this, &VideoManager::strikeTargetAppeared);
     connect(_strikeTargetUdpBridge, &StrikeTargetUdpBridge::targetDisappeared, this, [](const QString &targetId) {
@@ -1048,6 +1009,7 @@ void VideoManager::_applyStrikeTargetSettings()
     }
 
     _strikeTargetLatestCoordinate = _strikeTargetUdpBridge->latestCoordinate();
+    _strikeTargetKinematics = _strikeTargetUdpBridge->latestKinematics();
     _strikeTargetTrajectory = _strikeTargetUdpBridge->trajectory();
     _strikeTargetTrajectorySegments = _strikeTargetUdpBridge->trajectorySegments();
     emit strikeTargetLatestCoordinateChanged();

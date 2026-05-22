@@ -1,5 +1,7 @@
 #pragma once
 
+#include <limits>
+
 #include <QtCore/QList>
 #include <QtCore/QString>
 #include <QtCore/QVariantList>
@@ -208,7 +210,8 @@ public:
     virtual void startMission(Vehicle *vehicle) const;
 
     /// Command vehicle to move to specified location (altitude is included and relative)
-    virtual void guidedModeGotoLocation(Vehicle *vehicle, const QGeoCoordinate &gotoCoord, double forwardFlightLoiterRadius = 0.0) const;
+    /// @param gotoGroundSpeedMps When finite, sets guided horizontal speed (m/s) via DO_CHANGE_SPEED and DO_REPOSITION.
+    virtual void guidedModeGotoLocation(Vehicle *vehicle, const QGeoCoordinate &gotoCoord, double forwardFlightLoiterRadius = 0.0, double gotoGroundSpeedMps = std::numeric_limits<double>::quiet_NaN()) const;
 
     /// Command vehicle to change altitude
     ///     @param altitudeChange If > 0, go up by amount specified, if < 0, go down by amount specified

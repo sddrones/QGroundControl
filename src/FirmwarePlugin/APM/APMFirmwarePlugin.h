@@ -31,7 +31,7 @@ public:
     bool isCapable(const Vehicle *vehicle, FirmwareCapabilities capabilities) const override;
     void setGuidedMode(Vehicle *vehicle, bool guidedMode) const override;
     void guidedModeTakeoff(Vehicle *vehicle, double altitudeRel) const override;
-    void guidedModeGotoLocation(Vehicle *vehicle, const QGeoCoordinate& gotoCoord, double forwardFlightLoiterRadius) const override;
+    void guidedModeGotoLocation(Vehicle *vehicle, const QGeoCoordinate& gotoCoord, double forwardFlightLoiterRadius, double gotoGroundSpeedMps = std::numeric_limits<double>::quiet_NaN()) const override;
     double minimumTakeoffAltitudeMeters(Vehicle *vehicle) const override;
     void startTakeoff(Vehicle *vehicle) const override;
     void startMission(Vehicle *vehicle) const override;

@@ -9,14 +9,6 @@ import QGroundControl.FlightMap
 ColumnLayout {
     spacing: ScreenTools.defaultFontPixelHeight / 2
 
-    FlyViewCombatRadar {
-        Layout.alignment: Qt.AlignRight
-    }
-
-    FlyViewStrikeCommandPanel {
-        Layout.alignment: Qt.AlignRight
-    }
-
     TerrainProgress {
         Layout.fillWidth: true
     }

@@ -24,6 +24,7 @@
 #include <QtNetwork/QTcpSocket>
 #include <QtCore/QRegularExpression>
 #include <QtCore/QRegularExpressionMatch>
+#include <QtCore/QSet>
 
 #include <cmath>
 
@@ -58,6 +59,127 @@ QString apmQEnableDiagnosticString(const Vehicle *vehicle)
     return QStringLiteral("Q_ENABLE=%1").arg(v);
 }
 
+double apmParameterSpeedMps(ParameterManager *pm, int comp, const QString &name, double scaleToMps)
+{
+    if (!pm->parameterExists(comp, name)) {
+        return NAN;
+    }
+    const double raw = pm->getParameter(comp, name)->rawValue().toDouble();
+    if (!std::isfinite(raw) || raw <= 0.0) {
+        return NAN;
+    }
+    return raw * scaleToMps;
+}
+
+/// ArduCopter 4.5+ uses WP_SPD (m/s); legacy builds use WPNAV_SPEED (cm/s).
+/// When both exist (SITL defaults + custom parm), take the maximum so a high WPNAV_SPEED is not masked by WP_SPD=10.
+double apmCopterMaximumHorizontalSpeedMps(Vehicle *vehicle)
+{
+    const int comp = ParameterManager::defaultComponentId;
+    ParameterManager *const pm = vehicle->parameterManager();
+
+    double maxMps = NAN;
+    auto consider = [&](const QString &name, double scaleToMps) {
+        const double v = apmParameterSpeedMps(pm, comp, name, scaleToMps);
+        if (!std::isfinite(v)) {
+            return;
+        }
+        if (!std::isfinite(maxMps) || v > maxMps) {
+            maxMps = v;
+        }
+    };
+    consider(QStringLiteral("WP_SPD"), 1.0);
+    consider(QStringLiteral("WPNAV_SPEED"), 0.01);
+    consider(QStringLiteral("WPNAV_LOIT_SPEED"), 0.01);
+    consider(QStringLiteral("LOIT_SPEED"), 0.01);
+    consider(QStringLiteral("WP_SPEED"), 1.0);
+
+    return maxMps;
+}
+
+/// Guided / AUTO horizontal speed on ArduCopter is capped by WPNAV_SPEED (cm/s) and (4.5+) WP_SPD (m/s).
+/// Stale SITL eeprom often leaves WPNAV_SPEED=1000 (~10 m/s) while WP_SPD is already high — max() alone misses that.
+void apmEnsureCopterNavSpeedAtLeast(Vehicle *vehicle, double targetMps)
+{
+    if (!vehicle || !vehicle->multiRotor() || vehicle->inFwdFlight()) {
+        return;
+    }
+    if (!std::isfinite(targetMps) || targetMps < 0.5) {
+        return;
+    }
+
+    ParameterManager *const pm = vehicle->parameterManager();
+    const int comp = ParameterManager::defaultComponentId;
+    static const QString kWpNavSpeed = QStringLiteral("WPNAV_SPEED");
+    static const QString kWpSpd = QStringLiteral("WP_SPD");
+    const bool hasWpNav = pm->parameterExists(comp, kWpNavSpeed);
+    const bool hasWpSpd = pm->parameterExists(comp, kWpSpd);
+    const double wpNavMps = hasWpNav ? apmParameterSpeedMps(pm, comp, kWpNavSpeed, 0.01) : NAN;
+    const double wpSpdMps = hasWpSpd ? apmParameterSpeedMps(pm, comp, kWpSpd, 1.0) : NAN;
+    // ArduCopter 4.6+ renamed WPNAV_SPEED → WP_SPD (m/s); missing WPNAV must not count as "low".
+    const bool wpNavLow = hasWpNav && (!std::isfinite(wpNavMps) || wpNavMps < targetMps - 0.5);
+    const bool wpSpdLow = hasWpSpd && (!std::isfinite(wpSpdMps) || wpSpdMps < targetMps - 0.5);
+    if (!wpNavLow && !wpSpdLow) {
+        return;
+    }
+
+    const double wpNavCmS = targetMps * 100.0;
+    auto forceAtLeast = [pm, comp](const QString &name, double raw, double minRaw) {
+        if (!pm->parameterExists(comp, name)) {
+            return;
+        }
+        Fact *const fact = pm->getParameter(comp, name);
+        if (fact->rawValue().toDouble() < minRaw) {
+            fact->setRawValue(raw);
+        }
+    };
+
+    if (wpNavLow) {
+        forceAtLeast(kWpNavSpeed, wpNavCmS, wpNavCmS - 50.0);
+        forceAtLeast(QStringLiteral("LOIT_SPEED"), wpNavCmS, wpNavCmS - 50.0);
+        forceAtLeast(QStringLiteral("WPNAV_LOIT_SPEED"), wpNavCmS, wpNavCmS - 50.0);
+    }
+    if (wpSpdLow) {
+        forceAtLeast(kWpSpd, targetMps, targetMps - 0.5);
+    }
+
+    qCInfo(APMFirmwarePluginLog)
+            << "[GuidedGoto] raised nav speed params to" << targetMps << "m/s for vehicle" << vehicle->id()
+            << "was_WPNAV_mps" << wpNavMps << "was_WP_SPD_mps" << wpSpdMps;
+}
+
+void apmBumpCopterNavSpeedFromStaleDefaults(Vehicle *vehicle, double targetMps)
+{
+    apmEnsureCopterNavSpeedAtLeast(vehicle, targetMps);
+}
+
+bool gotoCoordinateHasAmslAltitude(const QGeoCoordinate &gotoCoord)
+{
+    return gotoCoord.isValid() && std::isfinite(gotoCoord.altitude()) && !qIsNaN(gotoCoord.altitude());
+}
+
+float guidedGotoCommandAltitudeAmsl(Vehicle *vehicle, const QGeoCoordinate &gotoCoord)
+{
+    if (gotoCoordinateHasAmslAltitude(gotoCoord)) {
+        return static_cast<float>(gotoCoord.altitude());
+    }
+    const double amsl = vehicle->altitudeAMSL()->rawValue().toDouble();
+    return (std::isfinite(amsl) && !qIsNaN(amsl)) ? static_cast<float>(amsl) : NAN;
+}
+
+double guidedGotoCommandAltitudeRelHome(Vehicle *vehicle, const QGeoCoordinate &gotoCoord)
+{
+    if (gotoCoordinateHasAmslAltitude(gotoCoord)) {
+        const QGeoCoordinate home = vehicle->homePosition();
+        if (home.isValid() && std::isfinite(home.altitude()) && !qIsNaN(home.altitude())) {
+            return gotoCoord.altitude() - home.altitude();
+        }
+    }
+    return vehicle->altitudeRelative()->rawValue().toDouble();
+}
+
+} // namespace
+
 void logGuidedTakeoffVehicleSnapshot(const Vehicle *vehicle, const char *stage)
 {
     if (!vehicle) {
@@ -74,8 +196,6 @@ void logGuidedTakeoffVehicleSnapshot(const Vehicle *vehicle, const char *stage)
             << apmQEnableDiagnosticString(vehicle)
             << "quadPlaneEligible=" << apmQuadPlaneEnabled(vehicle);
 }
-
-} // namespace
 
 APMFirmwarePlugin::APMFirmwarePlugin(QObject *parent)
     : FirmwarePlugin(parent)
@@ -849,11 +969,23 @@ out:
     delete data;
 }
 
-void APMFirmwarePlugin::guidedModeGotoLocation(Vehicle *vehicle, const QGeoCoordinate &gotoCoord, double forwardFlightLoiterRadius) const
+void APMFirmwarePlugin::guidedModeGotoLocation(Vehicle *vehicle, const QGeoCoordinate &gotoCoord, double forwardFlightLoiterRadius, double gotoGroundSpeedMps) const
 {
     if (qIsNaN(vehicle->altitudeRelative()->rawValue().toDouble())) {
         qgcApp()->showAppMessage(QStringLiteral("Unable to go to location, vehicle position not known."));
         return;
+    }
+
+    double gotoSpeedMps = gotoGroundSpeedMps;
+    if (vehicle->multiRotor() && !vehicle->inFwdFlight()) {
+        if (!std::isfinite(gotoSpeedMps) || gotoSpeedMps < 0.5) {
+            gotoSpeedMps = apmCopterMaximumHorizontalSpeedMps(vehicle);
+        }
+        apmBumpCopterNavSpeedFromStaleDefaults(vehicle, gotoSpeedMps);
+        if (std::isfinite(gotoSpeedMps) && gotoSpeedMps >= 0.5) {
+            // ArduCopter guided speed follows WPNAV_SPEED; DO_CHANGE_SPEED applies the active setpoint.
+            guidedModeChangeGroundSpeedMetersSecond(vehicle, gotoSpeedMps);
+        }
     }
 
     // attempt to use MAV_CMD_DO_REPOSITION to move vehicle.  If that
@@ -886,16 +1018,21 @@ void APMFirmwarePlugin::guidedModeGotoLocation(Vehicle *vehicle, const QGeoCoord
                 yawParam = 1.0f;
             }
 
-            const float p1 = -1.0f;
+            float p1 = -1.0f;
+            if (vehicle->multiRotor() && !vehicle->inFwdFlight()) {
+                if (std::isfinite(gotoSpeedMps) && gotoSpeedMps >= 0.5) {
+                    p1 = static_cast<float>(gotoSpeedMps);
+                }
+            }
             const float p2 = static_cast<float>(MAV_DO_REPOSITION_FLAGS_CHANGE_MODE);
             const float p3 = static_cast<float>(abs(forwardFlightLoiterRadius));
-            const float p7 = vehicle->altitudeAMSL()->rawValue().toFloat();
+            const float p7 = guidedGotoCommandAltitudeAmsl(vehicle, gotoCoord);
             qCInfo(APMFirmwarePluginLog)
                     << "[GuidedGoto] MAV_CMD_DO_REPOSITION (COMMAND_INT) vehicle" << vehicle->id()
-                    << "frame" << MAV_FRAME_GLOBAL << "param1_speed_mps_or_default" << p1 << "param2_flags" << p2
+                    << "frame" << MAV_FRAME_GLOBAL << "param1_speed_mps" << p1 << "param2_flags" << p2
                     << "param3_fwd_loiter_radius_m" << p3 << "param4_yaw_rad_or_loiter_dir" << yawParam
                     << "param5_lat_deg" << gotoCoord.latitude() << "param6_lon_deg" << gotoCoord.longitude()
-                    << "param7_alt_amsl_m" << p7 << "gotoCoord_alt_m" << gotoCoord.altitude();
+                    << "param7_alt_amsl_m" << p7 << "gotoCoord_alt_amsl_m" << gotoCoord.altitude();
 
             vehicle->sendMavCommandIntWithHandler(
                 &handlerInfo,
@@ -920,7 +1057,7 @@ void APMFirmwarePlugin::guidedModeGotoLocation(Vehicle *vehicle, const QGeoCoord
     setGuidedMode(vehicle, true);
 
     QGeoCoordinate coordWithAltitude = gotoCoord;
-    coordWithAltitude.setAltitude(vehicle->altitudeRelative()->rawValue().toDouble());
+    coordWithAltitude.setAltitude(guidedGotoCommandAltitudeRelHome(vehicle, gotoCoord));
     qCInfo(APMFirmwarePluginLog)
             << "[GuidedGoto] fallback writeArduPilotGuidedMissionItem vehicle" << vehicle->id()
             << "lat_deg" << coordWithAltitude.latitude() << "lon_deg" << coordWithAltitude.longitude()
@@ -983,38 +1120,16 @@ bool APMFirmwarePlugin::mulirotorSpeedLimitsAvailable(Vehicle *vehicle) const
 {
     const int comp = ParameterManager::defaultComponentId;
     ParameterManager *pm = vehicle->parameterManager();
-    return pm->parameterExists(comp, QStringLiteral("WPNAV_SPEED"))
+    return pm->parameterExists(comp, QStringLiteral("WP_SPD"))
+        || pm->parameterExists(comp, QStringLiteral("WPNAV_SPEED"))
         || pm->parameterExists(comp, QStringLiteral("WPNAV_LOIT_SPEED"))
+        || pm->parameterExists(comp, QStringLiteral("LOIT_SPEED"))
         || pm->parameterExists(comp, QStringLiteral("WP_SPEED"));
 }
 
 double APMFirmwarePlugin::maximumHorizontalSpeedMultirotor(Vehicle *vehicle) const
 {
-    const int comp = ParameterManager::defaultComponentId;
-    ParameterManager *const pm = vehicle->parameterManager();
-
-    auto speedMps = [pm, comp](const QString &name, double scaleToMps) -> double {
-        if (!pm->parameterExists(comp, name)) {
-            return NAN;
-        }
-        const double raw = pm->getParameter(comp, name)->rawValue().toDouble();
-        if (!std::isfinite(raw) || raw <= 0.0) {
-            return NAN;
-        }
-        return raw * scaleToMps;
-    };
-
-    // ArduCopter / QuadPlane VTOL: WPNAV_* in cm/s
-    double v = speedMps(QStringLiteral("WPNAV_SPEED"), 0.01);
-    if (std::isfinite(v)) {
-        return v;
-    }
-    v = speedMps(QStringLiteral("WPNAV_LOIT_SPEED"), 0.01);
-    if (std::isfinite(v)) {
-        return v;
-    }
-    // ArduPlane / Rover: horizontal waypoint speed in m/s
-    v = speedMps(QStringLiteral("WP_SPEED"), 1.0);
+    const double v = apmCopterMaximumHorizontalSpeedMps(vehicle);
     if (std::isfinite(v)) {
         return v;
     }
@@ -1031,7 +1146,7 @@ void APMFirmwarePlugin::guidedModeChangeGroundSpeedMetersSecond(Vehicle *vehicle
     vehicle->sendMavCommand(
         vehicle->defaultComponentId(),
         MAV_CMD_DO_CHANGE_SPEED,
-        true,                               // show error is fails
+        false,                              // do not popup if previous DO_CHANGE_SPEED still pending
         1,                                  // 0: airspeed, 1: groundspeed
         static_cast<float>(groundspeed),    // groundspeed setpoint
         -1,                                 // throttle

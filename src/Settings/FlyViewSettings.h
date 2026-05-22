@@ -33,4 +33,5 @@ public:
     DEFINE_SETTINGFACT(enableAutomaticMissionPopups)
     DEFINE_SETTINGFACT(targetTrackingEnabled)
     DEFINE_SETTINGFACT(targetUdpListenPort)
+    DEFINE_SETTINGFACT(strikeGuidedGroundSpeedMps)
 };

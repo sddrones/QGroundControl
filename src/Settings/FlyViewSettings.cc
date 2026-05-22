@@ -58,4 +58,5 @@ DECLARE_SETTINGSFACT(FlyViewSettings, showJoystickIndicatorInToolbar)
 DECLARE_SETTINGSFACT(FlyViewSettings, enableAutomaticMissionPopups)
 DECLARE_SETTINGSFACT(FlyViewSettings, targetTrackingEnabled)
 DECLARE_SETTINGSFACT(FlyViewSettings, targetUdpListenPort)
+DECLARE_SETTINGSFACT(FlyViewSettings, strikeGuidedGroundSpeedMps)
 #include "moc_FlyViewSettings.cpp"

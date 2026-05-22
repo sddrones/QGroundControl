@@ -1,4 +1,6 @@
 #include "Vehicle.h"
+
+#include <limits>
 #include "Actuators.h"
 #include "ADSBVehicleManager.h"
 #include "AudioOutput.h"
@@ -2022,6 +2024,11 @@ void Vehicle::startMission()
 
 void Vehicle::guidedModeGotoLocation(const QGeoCoordinate& gotoCoord, double forwardFlightLoiterRadius, bool ignoreMaxGoToDistance)
 {
+    guidedModeGotoLocationWithGroundSpeed(gotoCoord, forwardFlightLoiterRadius, ignoreMaxGoToDistance, std::numeric_limits<double>::quiet_NaN());
+}
+
+void Vehicle::guidedModeGotoLocationWithGroundSpeed(const QGeoCoordinate& gotoCoord, double forwardFlightLoiterRadius, bool ignoreMaxGoToDistance, double gotoGroundSpeedMps)
+{
     if (!guidedModeSupported()) {
         qgcApp()->showAppMessage(guided_mode_not_supported_by_vehicle);
         return;
@@ -2036,7 +2043,7 @@ void Vehicle::guidedModeGotoLocation(const QGeoCoordinate& gotoCoord, double for
             return;
         }
     }
-    _firmwarePlugin->guidedModeGotoLocation(this, gotoCoord, forwardFlightLoiterRadius);
+    _firmwarePlugin->guidedModeGotoLocation(this, gotoCoord, forwardFlightLoiterRadius, gotoGroundSpeedMps);
 }
 
 void Vehicle::guidedModeChangeAltitude(double altitudeChange, bool pauseVehicle)

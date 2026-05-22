@@ -8,6 +8,8 @@
 #include <QtPositioning/QGeoCoordinate>
 #include <QtQmlIntegration/QtQmlIntegration>
 
+#include "StrikeIntercept.h"
+
 Q_DECLARE_LOGGING_CATEGORY(VideoManagerLog)
 
 class QQuickWindow;
@@ -101,6 +103,7 @@ public:
     QVariantList strikeTargetTrajectory() const { return _strikeTargetTrajectory; }
     QVariantList strikeTargetTrajectorySegments() const { return _strikeTargetTrajectorySegments; }
     QString strikeTargetLatestTargetId() const { return _strikeTargetLatestTargetId; }
+    StrikeIntercept::Kinematics strikeTargetKinematics() const { return _strikeTargetKinematics; }
     StrikeMissionController *strikeMission() const { return _strikeMission; }
     void setfullScreen(bool on);
     static bool gstreamerEnabled();
@@ -175,6 +178,7 @@ private:
     StrikeMissionController *_strikeMission = nullptr;
     bool _strikeTargetTrackingEnabled = false;
     QGeoCoordinate _strikeTargetLatestCoordinate;
+    StrikeIntercept::Kinematics _strikeTargetKinematics;
     QVariantList _strikeTargetTrajectory;
     QVariantList _strikeTargetTrajectorySegments;
     QString _strikeTargetLatestTargetId;

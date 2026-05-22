@@ -354,7 +354,7 @@ FlightMap {
         delegate: MapPolyline {
             required property int index
             line.width: 3
-            line.color: Qt.rgba(1.0, 0.0, 0.0, 0.05 + ((index + 1) / _strikeTailLayerCount) * 0.65)
+            line.color: Qt.rgba(1.0, 0.55, 0.0, 0.05 + ((index + 1) / _strikeTailLayerCount) * 0.65)
             z: QGroundControl.zOrderTrajectoryLines
             visible: !pipMode && _videoManager.strikeTargetTrackingEnabled && !_strikeHiddenAfterFade
             opacity: _strikeDisplayOpacity
@@ -415,14 +415,14 @@ FlightMap {
                 anchors.fill: parent
                 radius: width / 2
                 color: "transparent"
-                border.color: "red"
+                border.color: "#FF8C00"
                 border.width: 2
             }
 
             Text {
                 anchors.centerIn: parent
                 text: "\u2708"
-                color: "red"
+                color: "#FF8C00"
                 font.pixelSize: 16
                 // "✈" glyph roughly points east, so -90 aligns north.
                 rotation: -90 + _root._strikeHeadingDeg

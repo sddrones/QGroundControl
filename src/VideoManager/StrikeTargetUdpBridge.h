@@ -1,5 +1,7 @@
 #pragma once
 
+#include "StrikeIntercept.h"
+
 #include <QtCore/QObject>
 #include <QtCore/QString>
 #include <QtCore/QVariantList>
@@ -24,6 +26,7 @@ public:
     quint16 listenPort() const { return _listenPort; }
 
     QGeoCoordinate latestCoordinate() const { return _latestCoordinate; }
+    StrikeIntercept::Kinematics latestKinematics() const { return _kinematics; }
     QString latestTargetId() const { return _latestTargetId; }
     QVariantList trajectory() const { return _trajectory; }
     QVariantList trajectorySegments() const { return _trajectorySegments; }
@@ -44,6 +47,8 @@ private:
     void _clearState();
     void _handleTargetSeen(const QString &targetId, qint64 tsMs);
     void _checkTargetTimeout();
+    /// Ground speed / course / climb from consecutive radar positions (no speed in UDP).
+    void _updateKinematicsFromTrackDelta(const QGeoCoordinate &coordinate, qint64 tsMs);
 
     struct TimedPoint {
         qint64 tsMs = 0;
@@ -56,8 +61,9 @@ private:
     QUdpSocket *_rxSocket = nullptr;
     QTimer *_timeoutTimer = nullptr;
     bool _enabled = false;
-    quint16 _listenPort = 5603;
+    quint16 _listenPort = 5901;
     QGeoCoordinate _latestCoordinate;
+    StrikeIntercept::Kinematics _kinematics;
     QString _latestTargetId;
     QVariantList _trajectory;
     QVariantList _trajectorySegments;

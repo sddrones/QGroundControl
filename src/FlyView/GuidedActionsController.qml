@@ -38,6 +38,8 @@ Item {
     readonly property string mvRtlTitle:                    qsTr("Return (MV)")
     readonly property string mvAutoTitle:                   qsTr("Auto (MV)")
     readonly property string mvGuidedTitle:                 qsTr("Guided (MV)")
+    readonly property string strikeStartTitle:              qsTr("Start Intercept")
+    readonly property string strikeCancelTitle:             qsTr("Cancel Intercept")
     readonly property string changeAltTitle:                qsTr("Change Altitude")
     readonly property string changeLoiterRadiusTitle:       qsTr("Change Loiter Radius")
     readonly property string changeCruiseSpeedTitle:        qsTr("Change Max Ground Speed")
@@ -78,6 +80,8 @@ Item {
     readonly property string mvRtlMessage:                      qsTr("Return selected vehicles to their launch position")
     readonly property string mvAutoMessage:                     qsTr("Set selected vehicles to Auto/Mission flight mode")
     readonly property string mvGuidedMessage:                   qsTr("Set selected vehicles to Guided flight mode")
+    readonly property string strikeStartMessage:                qsTr("Start the Intercept mission for the selected aircraft and send guided flight commands to the estimated intercept point.")
+    readonly property string strikeCancelMessage:               qsTr("Cancel the current intercept mission and stop intercept guidance for participating vehicles.")
     readonly property string roiMessage:                        qsTr("Make the specified location a Region Of Interest")
     readonly property string setHomeMessage:                    qsTr("Set vehicle home as the specified location. This will affect Return to Home position")
     readonly property string setEstimatorOriginMessage:         qsTr("Make the specified location the estimator origin")
@@ -116,6 +120,8 @@ Item {
     readonly property int actionMVRTL:                      31
     readonly property int actionMVAuto:                     32
     readonly property int actionMVGuided:                   33
+    readonly property int actionStrikeStart:              34
+    readonly property int actionStrikeCancel:             35
 
     readonly property int customActionStart:                10000 // Custom actions ids should start here so that they don't collide with the built in actions
 
@@ -568,6 +574,16 @@ Item {
             confirmDialog.message = mvGuidedMessage
             confirmDialog.hideTrigger = true
             break;
+        case actionStrikeStart:
+            confirmDialog.title = strikeStartTitle
+            confirmDialog.message = strikeStartMessage
+            confirmDialog.hideTrigger = true
+            break;
+        case actionStrikeCancel:
+            confirmDialog.title = strikeCancelTitle
+            confirmDialog.message = strikeCancelMessage
+            confirmDialog.hideTrigger = true
+            break;
         case actionROI:
             confirmDialog.title = roiTitle
             confirmDialog.message = roiMessage
@@ -752,6 +768,12 @@ Item {
             break
         case actionChangeHeading:
             _activeVehicle.guidedModeChangeHeading(actionData)
+            break
+        case actionStrikeStart:
+            QGroundControl.videoManager.strikeMission.startMission(actionData)
+            break
+        case actionStrikeCancel:
+            QGroundControl.videoManager.strikeMission.cancelMission()
             break
         default:
             if (!customController.customExecuteAction(actionCode, actionData, sliderOutputValue, optionChecked)) {

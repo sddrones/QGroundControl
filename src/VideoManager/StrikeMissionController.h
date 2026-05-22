@@ -53,12 +53,15 @@ private:
     void _sendGotoAll();
     /// Max horizontal speed (m/s): firmware plugin first, then common MAVLink parameters (covers Generic plugin / QuadPlane).
     static double _strikeGuidedMaxGroundSpeedMps(Vehicle *vehicle);
-    /// Set guided horizontal ground speed to firmware-reported max (e.g. WPNAV_SPEED on ArduPilot Copter).
+    /// Push WPNAV_SPEED / WP_SPD on ArduCopter when below strike speed (stale eeprom often leaves ~10 m/s).
+    void _forceStrikeNavSpeedParams(Vehicle *vehicle, double targetMps);
+    /// MAV_CMD_DO_CHANGE_SPEED when strike speed setpoint changes.
     void _applyStrikeGuidedMaxGroundSpeed(Vehicle *vehicle);
     void _appendPathsFromVehiclePositions();
     void _rebuildPathsVariant();
     void _rebuildParticipantVariant();
     QGeoCoordinate _strikeWaypointCoordinate() const;
+    QGeoCoordinate _strikeWaypointCoordinateForVehicle(Vehicle *vehicle) const;
     /// Wait until takeoff has meaningful relative altitude (or timeout), then start periodic GOTO.
     void _tryStartGotoPhaseWithRetry(int attempt);
     /// Cap DO_REPOSITION rate (mission tick 1 s; allow resend every second, or sooner if strike dest moves ≥20 m horizontally).
@@ -72,13 +75,13 @@ private:
     QVariantList _participantIdsVariant;
     QVariantList _friendlyStrikePaths;
     QHash<int, QList<QGeoCoordinate>> _pathsByVehicle;
-    /// Last strike guided-speed (m/s) logged per vehicle — avoids qCInfo every tick when unchanged.
+    /// Last strike guided-speed (m/s) sent per vehicle — avoids repeating MAV_CMD_DO_CHANGE_SPEED.
     QHash<int, double> _lastStrikeGuidedSpeedInfoMps;
     int _strikeGotoDiagTick = 0;
     QHash<int, QGeoCoordinate> _lastStrikeGotoDestByVehicleId;
     QHash<int, qint64> _lastStrikeGotoCommandMsByVehicleId;
 
-    static constexpr double kAltitudeBelowTargetMeters = 100.0;
+    static constexpr double kAltitudeBelowTargetMeters = 10.0;
     /// When FC/plugin/param tree yields no horizontal speed cap, guided DO_CHANGE_SPEED uses this (m/s).
     static constexpr double kStrikeFallbackMaxGroundSpeedMps = 40.0;
     static constexpr double kGotoMinRelAltMeters = 8.0;

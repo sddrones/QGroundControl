@@ -7,6 +7,7 @@
 #include <QtCore/QLoggingCategory>
 #include <QtCore/QByteArray>
 #include <QtCore/QDateTime>
+#include <QtCore/QtMath>
 #include <QtCore/QTimer>
 #include <QtCore/QVariantMap>
 #include <QtNetwork/QAbstractSocket>
@@ -17,6 +18,13 @@
 #include <limits>
 
 Q_LOGGING_CATEGORY(strikeTargetUdpBridgeLog, "Video.StrikeTargetUdpBridge")
+
+namespace {
+constexpr qint64 kMinTrackDtMs = 200;
+constexpr qint64 kMaxTrackSegmentDtMs = 10000;
+constexpr int kMaxTrackSegmentsForVelocity = 5;
+constexpr double kMaxReasonableGroundSpeedMps = 150.0;
+} // namespace
 
 StrikeTargetUdpBridge::StrikeTargetUdpBridge(QObject *parent)
     : QObject(parent)
@@ -99,6 +107,7 @@ void StrikeTargetUdpBridge::_clearState()
     _activeTargetId.clear();
     _lastSignalTsMs = 0;
     _latestCoordinate = QGeoCoordinate();
+    _kinematics = StrikeIntercept::Kinematics{};
     if (!_latestTargetId.isEmpty()) {
         _latestTargetId.clear();
         emit latestTargetIdChanged();
@@ -139,6 +148,7 @@ void StrikeTargetUdpBridge::_readPendingDatagrams()
             const QJsonObject posObj = obj.value(QStringLiteral("position")).toObject();
             lat = posObj.value(QStringLiteral("latitudeDeg")).toDouble(std::numeric_limits<double>::quiet_NaN());
             lon = posObj.value(QStringLiteral("longitudeDeg")).toDouble(std::numeric_limits<double>::quiet_NaN());
+            // altitudeM: target AMSL in meters (required for strike mission cruise altitude).
             if (posObj.contains(QStringLiteral("altitudeM"))) {
                 alt = posObj.value(QStringLiteral("altitudeM")).toDouble(std::numeric_limits<double>::quiet_NaN());
             } else {
@@ -177,7 +187,15 @@ void StrikeTargetUdpBridge::_readPendingDatagrams()
             continue;
         }
 
+        if (_latestTargetId != targetId) {
+            _timedPoints.clear();
+            _trajectory.clear();
+            _trajectorySegments.clear();
+            _kinematics = StrikeIntercept::Kinematics{};
+        }
+
         _latestCoordinate = coordinate;
+        _updateKinematicsFromTrackDelta(coordinate, tsMs);
         if (_latestTargetId != targetId) {
             _latestTargetId = targetId;
             emit latestTargetIdChanged();
@@ -233,6 +251,69 @@ void StrikeTargetUdpBridge::_handleTargetSeen(const QString &targetId, qint64 ts
         _activeTargetId = targetId;
         emit targetAppeared(_activeTargetId);
     }
+}
+
+void StrikeTargetUdpBridge::_updateKinematicsFromTrackDelta(const QGeoCoordinate &coordinate, qint64 tsMs)
+{
+    StrikeIntercept::Kinematics kin;
+
+    if (_timedPoints.isEmpty()) {
+        _kinematics = kin;
+        return;
+    }
+
+    // Weighted average of recent radar segments (newest segment ends at incoming coordinate).
+    double sumVe = 0.0;
+    double sumVn = 0.0;
+    double sumClimb = 0.0;
+    double sumW = 0.0;
+    int segmentsUsed = 0;
+
+    const int n = _timedPoints.size();
+    const int oldestIdx = qMax(0, n - kMaxTrackSegmentsForVelocity);
+    for (int i = n - 1; i >= oldestIdx; --i) {
+        const TimedPoint &a = _timedPoints.at(i);
+        const QGeoCoordinate &bCoord = (i == n - 1) ? coordinate : _timedPoints.at(i + 1).coord;
+        const qint64 bTsMs = (i == n - 1) ? tsMs : _timedPoints.at(i + 1).tsMs;
+        const qint64 dtMs = bTsMs - a.tsMs;
+        if (dtMs < kMinTrackDtMs || dtMs > kMaxTrackSegmentDtMs) {
+            continue;
+        }
+
+        const double dtSec = dtMs * 0.001;
+        const double horizDist = a.coord.distanceTo(bCoord);
+        const double segSpeed = horizDist / dtSec;
+        if (!std::isfinite(segSpeed) || segSpeed < 0.5 || segSpeed > kMaxReasonableGroundSpeedMps) {
+            continue;
+        }
+
+        const double azRad = qDegreesToRadians(a.coord.azimuthTo(bCoord));
+        const double w = static_cast<double>(dtMs);
+        sumVe += segSpeed * qSin(azRad) * w;
+        sumVn += segSpeed * qCos(azRad) * w;
+        if (std::isfinite(a.coord.altitude()) && std::isfinite(bCoord.altitude())) {
+            sumClimb += (bCoord.altitude() - a.coord.altitude()) / dtSec * w;
+        }
+        sumW += w;
+        ++segmentsUsed;
+    }
+
+    if (segmentsUsed > 0 && sumW > 0.0) {
+        const double ve = sumVe / sumW;
+        const double vn = sumVn / sumW;
+        const double speed = std::hypot(ve, vn);
+        if (speed >= 0.5 && speed <= kMaxReasonableGroundSpeedMps) {
+            kin.valid = true;
+            kin.speedMps = speed;
+            kin.courseDegFromNorth = qRadiansToDegrees(std::atan2(ve, vn));
+            if (kin.courseDegFromNorth < 0.0) {
+                kin.courseDegFromNorth += 360.0;
+            }
+            kin.climbMps = sumClimb / sumW;
+        }
+    }
+
+    _kinematics = kin;
 }
 
 void StrikeTargetUdpBridge::_checkTargetTimeout()
