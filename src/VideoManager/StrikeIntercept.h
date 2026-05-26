@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QtCore/QList>
 #include <QtCore/QtMath>
 #include <QtPositioning/QGeoCoordinate>
 
@@ -174,6 +175,232 @@ inline QGeoCoordinate guidedWaypointForIntercept(const QGeoCoordinate &intercept
     }
 
     return leadPursuitWaypoint(interceptorPos, targetPos, vtE, vtN, targetKin.climbMps, interceptorSpeedMps, altBelowTargetM);
+}
+
+inline double normalizedAngleDeg(double deg)
+{
+    double d = std::fmod(deg, 360.0);
+    if (d < 0.0) {
+        d += 360.0;
+    }
+    return d;
+}
+
+inline double smallestAngleDiffDeg(double aDeg, double bDeg)
+{
+    double d = std::abs(normalizedAngleDeg(aDeg) - normalizedAngleDeg(bDeg));
+    if (d > 180.0) {
+        d = 360.0 - d;
+    }
+    return d;
+}
+
+inline double resolveTargetCourseDeg(const Kinematics &targetKin, double fallbackCourseDeg)
+{
+    if (targetKin.valid) {
+        return targetKin.courseDegFromNorth;
+    }
+    return fallbackCourseDeg;
+}
+
+/// True when friendly lies in the head-on strike sector in front of the enemy.
+inline bool isWithinStrikeSector(const QGeoCoordinate &enemyPos,
+                                 const QGeoCoordinate &friendlyPos,
+                                 double courseDegFromNorth,
+                                 double fullAngleDeg)
+{
+    if (!enemyPos.isValid() || !friendlyPos.isValid() || fullAngleDeg <= 0.0) {
+        return false;
+    }
+    const double bearingToFriendly = enemyPos.azimuthTo(friendlyPos);
+    return smallestAngleDiffDeg(bearingToFriendly, courseDegFromNorth) <= (fullAngleDeg * 0.5);
+}
+
+inline QGeoCoordinate pointOnInterceptAxis(const QGeoCoordinate &enemyPos,
+                                           double axisAzimuthDeg,
+                                           double distanceM,
+                                           double altAmsl)
+{
+    if (!enemyPos.isValid() || distanceM < 0.0) {
+        return {};
+    }
+    QGeoCoordinate c = enemyPos.atDistanceAndAzimuth(distanceM, axisAzimuthDeg);
+    c.setAltitude(altAmsl);
+    return c;
+}
+
+inline double interceptAxisAzimuthDeg(double courseDegFromNorth, bool headOn)
+{
+    return headOn ? courseDegFromNorth : normalizedAngleDeg(courseDegFromNorth + 180.0);
+}
+
+inline double signedAxisDistanceFromEnemyM(const QGeoCoordinate &enemyPos,
+                                           const QGeoCoordinate &point,
+                                           double axisAzimuthDeg)
+{
+    if (!enemyPos.isValid() || !point.isValid()) {
+        return 0.0;
+    }
+    const double distM = enemyPos.distanceTo(point);
+    if (distM < 1e-3) {
+        return 0.0;
+    }
+    const double bearingDeg = enemyPos.azimuthTo(point);
+    const double diffDeg = smallestAngleDiffDeg(bearingDeg, axisAzimuthDeg);
+    return distM * qCos(qDegreesToRadians(diffDeg));
+}
+
+inline double targetVelocityAlongAxisMps(double courseDegFromNorth, double speedMps, double axisAzimuthDeg)
+{
+    if (speedMps < detail::kMinSpeedMps) {
+        return 0.0;
+    }
+    const double diffDeg = smallestAngleDiffDeg(courseDegFromNorth, axisAzimuthDeg);
+    return speedMps * qCos(qDegreesToRadians(diffDeg));
+}
+
+/// Fixed point to fly to now so the interceptor reaches point B (moving with targetKin) at the same time.
+inline QGeoCoordinate predictGToMeetPointB(const QGeoCoordinate &interceptorPos,
+                                           const QGeoCoordinate &pointBNow,
+                                           const Kinematics &targetKin,
+                                           double interceptorSpeedMps,
+                                           double altAmsl)
+{
+    using namespace detail;
+
+    if (!interceptorPos.isValid() || !pointBNow.isValid()) {
+        return {};
+    }
+    if (!std::isfinite(altAmsl) || qIsNaN(altAmsl)) {
+        return {};
+    }
+
+    double vtE = 0.0;
+    double vtN = 0.0;
+    if (targetKin.valid) {
+        velocityEnFromCourse(targetKin.speedMps, targetKin.courseDegFromNorth, &vtE, &vtN);
+    }
+
+    double relE = 0.0;
+    double relN = 0.0;
+    geoOffsetEastNorth(interceptorPos, pointBNow, &relE, &relN);
+    const double rangeToBM = std::hypot(relE, relN);
+
+    double interceptT = -1.0;
+    if (targetKin.valid && interceptorSpeedMps >= kMinSpeedMps) {
+        (void) solveInterceptTimeSeconds(relE, relN, vtE, vtN, interceptorSpeedMps, &interceptT);
+    }
+    if (interceptT <= 0.0) {
+        interceptT = qBound(0.0, rangeToBM / qMax(interceptorSpeedMps, kMinSpeedMps), kMaxInterceptTimeSec);
+    }
+
+    return geoFromEastNorth(pointBNow, vtE * interceptT, vtN * interceptT, altAmsl);
+}
+
+/// G where the interceptor meets moving point B. If 2D G falls inside B–A, use B(t) or axis lead beyond B.
+inline QGeoCoordinate predictGToMeetPointBOnAxis(const QGeoCoordinate &interceptorPos,
+                                                 const QGeoCoordinate &pointBNow,
+                                                 const QGeoCoordinate &enemyPos,
+                                                 double axisAzimuthDeg,
+                                                 double distAM,
+                                                 double distBM,
+                                                 const Kinematics &targetKin,
+                                                 double interceptorSpeedMps,
+                                                 double altAmsl,
+                                                 bool headOnMode)
+{
+    using namespace detail;
+
+    Q_UNUSED(distAM);
+    Q_UNUSED(headOnMode);
+
+    QGeoCoordinate g = predictGToMeetPointB(
+            interceptorPos, pointBNow, targetKin, interceptorSpeedMps, altAmsl);
+    if (!g.isValid()) {
+        return {};
+    }
+
+    double dG = signedAxisDistanceFromEnemyM(enemyPos, g, axisAzimuthDeg);
+    if (dG > distBM + 5.0) {
+        return g;
+    }
+
+    if (!targetKin.valid) {
+        return g;
+    }
+
+    double vtE = 0.0;
+    double vtN = 0.0;
+    velocityEnFromCourse(targetKin.speedMps, targetKin.courseDegFromNorth, &vtE, &vtN);
+
+    double relE = 0.0;
+    double relN = 0.0;
+    geoOffsetEastNorth(interceptorPos, pointBNow, &relE, &relN);
+    const double rangeToBM = std::hypot(relE, relN);
+
+    double interceptT = -1.0;
+    (void)solveInterceptTimeSeconds(relE, relN, vtE, vtN, interceptorSpeedMps, &interceptT);
+    if (interceptT <= 0.0) {
+        interceptT = qBound(0.0, rangeToBM / qMax(interceptorSpeedMps, kMinSpeedMps), kMaxInterceptTimeSec);
+    } else {
+        interceptT = qMin(interceptT, kMaxInterceptTimeSec);
+    }
+
+    const QGeoCoordinate enemyAtT = geoFromEastNorth(enemyPos, vtE * interceptT, vtN * interceptT, altAmsl);
+    QGeoCoordinate gMeet = pointOnInterceptAxis(enemyAtT, axisAzimuthDeg, distBM, altAmsl);
+    dG = signedAxisDistanceFromEnemyM(enemyPos, gMeet, axisAzimuthDeg);
+    if (dG > distBM + 5.0) {
+        return gMeet;
+    }
+
+    const double leadM = (rangeToBM / qMax(interceptorSpeedMps, kMinSpeedMps)) * targetKin.speedMps;
+    return pointOnInterceptAxis(enemyPos, axisAzimuthDeg, distBM + leadM, altAmsl);
+}
+
+inline QGeoCoordinate guidedWaypointToMovingPoint(const QGeoCoordinate &interceptorPos,
+                                                  const QGeoCoordinate &movingPointNow,
+                                                  const Kinematics &targetKin,
+                                                  double interceptorSpeedMps,
+                                                  double altAmsl)
+{
+    return predictGToMeetPointB(interceptorPos, movingPointNow, targetKin, interceptorSpeedMps, altAmsl);
+}
+
+inline QGeoCoordinate staggerFromSharedG(const QGeoCoordinate &sharedG,
+                                       double courseDegFromNorth,
+                                       int vehicleIndex,
+                                       double staggerMeters = 5.0)
+{
+    if (!sharedG.isValid() || vehicleIndex <= 0 || staggerMeters <= 0.0) {
+        return sharedG;
+    }
+    return sharedG.atDistanceAndAzimuth(vehicleIndex * staggerMeters, courseDegFromNorth + 90.0);
+}
+
+inline QList<QGeoCoordinate> buildStrikeSectorPath(const QGeoCoordinate &enemyPos,
+                                                   double centerAzimuthDeg,
+                                                   double sectorRadiusM,
+                                                   double fullAngleDeg,
+                                                   int arcSamples = 20)
+{
+    QList<QGeoCoordinate> path;
+    if (!enemyPos.isValid() || sectorRadiusM <= 1.0 || fullAngleDeg <= 0.0) {
+        return path;
+    }
+
+    const int samples = qMax(4, arcSamples);
+    const double halfAngle = fullAngleDeg * 0.5;
+    const double leftAz = centerAzimuthDeg - halfAngle;
+    const double span = fullAngleDeg;
+
+    path.reserve(samples + 2);
+    path.append(enemyPos);
+    for (int i = 0; i <= samples; ++i) {
+        const double az = leftAz + (span * static_cast<double>(i) / static_cast<double>(samples));
+        path.append(enemyPos.atDistanceAndAzimuth(sectorRadiusM, az));
+    }
+    path.append(enemyPos);
+    return path;
 }
 
 } // namespace StrikeIntercept

@@ -100,12 +100,15 @@ double strikeGuidedGroundSpeedFromSettings()
 
 } // namespace
 
-bool StrikeMissionController::_strikeSendGuidedGotoThisTick(Vehicle *vehicle, const QGeoCoordinate &dest)
+bool StrikeMissionController::_strikeSendGuidedGotoThisTick(Vehicle *vehicle, const QGeoCoordinate &dest, bool forceSend)
 {
     if (!vehicle) {
         return false;
     }
     const int id = vehicle->id();
+    if (forceSend || _forceGotoNextTickByVehicle.value(id, false)) {
+        return true;
+    }
     const qint64 now = QDateTime::currentMSecsSinceEpoch();
     if (!_lastStrikeGotoCommandMsByVehicleId.contains(id)) {
         return true;
@@ -118,6 +121,437 @@ bool StrikeMissionController::_strikeSendGuidedGotoThisTick(Vehicle *vehicle, co
         return true;
     }
     return false;
+}
+
+bool StrikeMissionController::interceptVisualizationEnabled() const
+{
+    if (!_missionActive) {
+        return false;
+    }
+    return SettingsManager::instance()->flyViewSettings()->strikeVisualizationEnabled()->rawValue().toBool();
+}
+
+StrikeMissionController::StrikePhase StrikeMissionController::_phaseForVehicle(int vehicleId) const
+{
+    return _phaseByVehicle.value(vehicleId, StrikePhase::ApproachToB);
+}
+
+int StrikeMissionController::_participantIndex(int vehicleId) const
+{
+    return _participantIds.indexOf(vehicleId);
+}
+
+double StrikeMissionController::_courseFromTrajectoryFallback() const
+{
+    const QVariantList trajectory = _videoManager->strikeTargetTrajectory();
+    if (trajectory.size() < 2) {
+        return 0.0;
+    }
+    const QGeoCoordinate a = trajectory.at(trajectory.size() - 2).value<QGeoCoordinate>();
+    const QGeoCoordinate b = trajectory.at(trajectory.size() - 1).value<QGeoCoordinate>();
+    if (!a.isValid() || !b.isValid()) {
+        return 0.0;
+    }
+    return a.azimuthTo(b);
+}
+
+void StrikeMissionController::_clearInterceptGeometry()
+{
+    _interceptPointA = {};
+    _interceptPointB = {};
+    _interceptPointG = {};
+    _interceptPointC = {};
+    _interceptPointD = {};
+    _interceptSectorPath.clear();
+}
+
+void StrikeMissionController::_emitInterceptGeometryChanged()
+{
+    emit interceptGeometryChanged();
+}
+
+void StrikeMissionController::_lockHeadOnModeFromLead()
+{
+    if (_participantIds.isEmpty()) {
+        return;
+    }
+
+    FlyViewSettings *const settings = SettingsManager::instance()->flyViewSettings();
+    const double viewAngleDeg = settings->strikeViewAngleDeg()->rawValue().toDouble();
+    const QGeoCoordinate enemy = _videoManager->strikeTargetLatestCoordinate();
+    const StrikeIntercept::Kinematics kin = _videoManager->strikeTargetKinematics();
+    const double courseDeg = StrikeIntercept::resolveTargetCourseDeg(kin, _courseFromTrajectoryFallback());
+
+    Vehicle *const lead = _vehicleForId(_participantIds.first());
+    if (lead && lead->coordinate().isValid() && enemy.isValid()) {
+        _headOnMode = StrikeIntercept::isWithinStrikeSector(enemy, lead->coordinate(), courseDeg, viewAngleDeg);
+    } else {
+        _headOnMode = true;
+    }
+}
+
+void StrikeMissionController::_lockApproachModes()
+{
+    if (_approachModesLocked || _participantIds.isEmpty()) {
+        return;
+    }
+
+    _lockHeadOnModeFromLead();
+
+    _phaseByVehicle.clear();
+    for (int id : std::as_const(_participantIds)) {
+        _phaseByVehicle.insert(id, StrikePhase::ApproachToB);
+    }
+
+    _approachModesLocked = true;
+    _updateInterceptGeometry();
+    if (_headOnMode && !_interceptPointGLocked) {
+        _computeAndLockPointG(false);
+    }
+
+    qCInfo(strikeMissionControllerLog)
+            << "[StrikeMission] approach mode locked"
+            << (_headOnMode ? "head_on" : "tail_chase");
+}
+
+void StrikeMissionController::_updateInterceptGeometry()
+{
+    if (!_missionActive) {
+        return;
+    }
+
+    const QGeoCoordinate enemy = _videoManager->strikeTargetLatestCoordinate();
+    if (!enemy.isValid() || !std::isfinite(enemy.altitude()) || qIsNaN(enemy.altitude())) {
+        _clearInterceptGeometry();
+        _emitInterceptGeometryChanged();
+        return;
+    }
+
+    FlyViewSettings *const settings = SettingsManager::instance()->flyViewSettings();
+    const double lockDistM = settings->strikeLockDistanceM()->rawValue().toDouble();
+    const double cutInDistM = settings->strikeCutInDistanceM()->rawValue().toDouble();
+    const double tailDistCM = settings->strikeTailPointCDistanceM()->rawValue().toDouble();
+    const double tailDistCDM = settings->strikeTailPointDDistanceM()->rawValue().toDouble();
+    const double viewAngleDeg = settings->strikeViewAngleDeg()->rawValue().toDouble();
+    const StrikeIntercept::Kinematics kin = _videoManager->strikeTargetKinematics();
+    const double courseDeg = StrikeIntercept::resolveTargetCourseDeg(kin, _courseFromTrajectoryFallback());
+    const double axisAz = StrikeIntercept::interceptAxisAzimuthDeg(courseDeg, _headOnMode);
+    const double altAmsl = enemy.altitude() - kAltitudeBelowTargetMeters;
+
+    if (_headOnMode) {
+        _interceptPointC = {};
+        _interceptPointD = {};
+        const double distAM = lockDistM;
+        const double distBM = lockDistM + cutInDistM;
+        _interceptPointA = StrikeIntercept::pointOnInterceptAxis(enemy, axisAz, distAM, altAmsl);
+        _interceptPointB = StrikeIntercept::pointOnInterceptAxis(enemy, axisAz, distBM, altAmsl);
+    } else {
+        _interceptPointA = {};
+        _interceptPointB = {};
+        _interceptPointG = {};
+        const double distDM = tailDistCM + tailDistCDM;
+        _interceptPointC = StrikeIntercept::pointOnInterceptAxis(enemy, axisAz, tailDistCM, altAmsl);
+        _interceptPointD = StrikeIntercept::pointOnInterceptAxis(enemy, axisAz, distDM, altAmsl);
+    }
+
+    double nearestFriendlyDistM = -1.0;
+    for (int id : std::as_const(_participantIds)) {
+        Vehicle *v = _vehicleForId(id);
+        if (!v || !v->coordinate().isValid()) {
+            continue;
+        }
+        const double d = enemy.distanceTo(v->coordinate());
+        if (nearestFriendlyDistM < 0.0 || d < nearestFriendlyDistM) {
+            nearestFriendlyDistM = d;
+        }
+    }
+    const double minSectorRadiusM = _headOnMode
+            ? (lockDistM + cutInDistM) * 2.0
+            : (tailDistCM + tailDistCDM) * 2.0;
+    double sectorRadiusM = minSectorRadiusM;
+    if (nearestFriendlyDistM > 1.0) {
+        sectorRadiusM = qMax(minSectorRadiusM, nearestFriendlyDistM * kSectorRadiusScale);
+    }
+
+    const QList<QGeoCoordinate> sectorCoords = StrikeIntercept::buildStrikeSectorPath(
+            enemy, axisAz, sectorRadiusM, viewAngleDeg);
+    _interceptSectorPath.clear();
+    _interceptSectorPath.reserve(sectorCoords.size());
+    for (const QGeoCoordinate &c : sectorCoords) {
+        _interceptSectorPath.append(QVariant::fromValue(c));
+    }
+
+    if (_headOnMode) {
+        _maybeRecomputeLockedPointG();
+    }
+
+    _emitInterceptGeometryChanged();
+}
+
+StrikeIntercept::Kinematics StrikeMissionController::_effectiveTargetKinematics() const
+{
+    return _videoManager->strikeTargetKinematics();
+}
+
+void StrikeMissionController::_computeAndLockPointG(bool allowRelock)
+{
+    if (_interceptPointGLocked && !allowRelock) {
+        return;
+    }
+
+    if (_participantIds.isEmpty() || !_interceptPointB.isValid()) {
+        return;
+    }
+
+    const QGeoCoordinate enemy = _videoManager->strikeTargetLatestCoordinate();
+    if (!enemy.isValid()) {
+        return;
+    }
+
+    Vehicle *const lead = _vehicleForId(_participantIds.first());
+    if (!lead || !lead->coordinate().isValid()) {
+        return;
+    }
+    const QGeoCoordinate interceptorPos = lead->coordinate();
+
+    const StrikeIntercept::Kinematics kin = _effectiveTargetKinematics();
+    const double courseDeg = StrikeIntercept::resolveTargetCourseDeg(kin, _courseFromTrajectoryFallback());
+    FlyViewSettings *const settings = SettingsManager::instance()->flyViewSettings();
+    const double altAmsl = enemy.altitude() - kAltitudeBelowTargetMeters;
+    const double speedMps = strikeGuidedGroundSpeedFromSettings();
+    if (speedMps < 0.5) {
+        return;
+    }
+
+    const QGeoCoordinate pointBAtLock = _interceptPointB;
+    const double distAM = settings->strikeLockDistanceM()->rawValue().toDouble();
+    const double distBM = distAM + settings->strikeCutInDistanceM()->rawValue().toDouble();
+    const double axisAz = StrikeIntercept::interceptAxisAzimuthDeg(courseDeg, _headOnMode);
+    const QGeoCoordinate predictedG = StrikeIntercept::predictGToMeetPointBOnAxis(
+            interceptorPos,
+            pointBAtLock,
+            enemy,
+            axisAz,
+            distAM,
+            distBM,
+            kin,
+            speedMps,
+            altAmsl,
+            _headOnMode);
+
+    if (!predictedG.isValid()) {
+        return;
+    }
+
+    const double distGtoBNow = predictedG.distanceTo(pointBAtLock);
+    const double vSpeed = kin.valid ? kin.speedMps : 0.0;
+    if (!kin.valid) {
+        qCInfo(strikeMissionControllerLog)
+                << "[StrikeMission] defer G lock: need at least two radar fixes for target velocity";
+        return;
+    }
+
+    _interceptPointG = predictedG;
+    _interceptPointGLocked = true;
+    _gLockCourseDeg = courseDeg;
+    _gLockSpeedMps = kin.valid ? kin.speedMps : 0.0;
+    _approachGotoSentByVehicle.clear();
+    if (allowRelock) {
+        for (int id : std::as_const(_participantIds)) {
+            _forceGotoNextTickByVehicle.insert(id, true);
+        }
+    }
+
+    const double distGtoEnemy = _interceptPointG.distanceTo(enemy);
+    const double distBtoEnemy = pointBAtLock.distanceTo(enemy);
+    const double distGtoInterceptorAtLock = _interceptPointG.distanceTo(interceptorPos);
+    const double distBtoInterceptorAtLock = pointBAtLock.distanceTo(interceptorPos);
+    const double leadAlongAxisM = qAbs(StrikeIntercept::signedAxisDistanceFromEnemyM(enemy, _interceptPointG, axisAz)
+            - StrikeIntercept::signedAxisDistanceFromEnemyM(enemy, pointBAtLock, axisAz));
+    qCInfo(strikeMissionControllerLog)
+            << "[StrikeMission] locked G dist_G_to_B_now_m" << distGtoBNow
+            << "lead_along_axis_m" << leadAlongAxisM
+            << "range_interceptor_to_B_m" << distBtoInterceptorAtLock
+            << "dist_G_to_enemy_m" << distGtoEnemy << "dist_B_to_enemy_m" << distBtoEnemy
+            << "dist_G_to_interceptor_at_lock_m" << distGtoInterceptorAtLock
+            << "head_on" << _headOnMode << "tail_chase" << (!_headOnMode)
+            << "target_speed_mps" << vSpeed
+            << "interceptor_speed_mps" << speedMps << "kin_valid" << kin.valid;
+
+    _emitInterceptGeometryChanged();
+}
+
+void StrikeMissionController::_maybeRecomputeLockedPointG()
+{
+    if (!_approachModesLocked || !_headOnMode) {
+        return;
+    }
+
+    if (!_interceptPointGLocked) {
+        _computeAndLockPointG(false);
+        return;
+    }
+
+    if (!_enemyTrajectoryChangedSignificantly()) {
+        return;
+    }
+
+    qCInfo(strikeMissionControllerLog) << "[StrikeMission] enemy trajectory changed; recomputing locked G";
+    _computeAndLockPointG(true);
+}
+
+bool StrikeMissionController::_enemyTrajectoryChangedSignificantly() const
+{
+    const StrikeIntercept::Kinematics kin = _effectiveTargetKinematics();
+    const double courseDeg = StrikeIntercept::resolveTargetCourseDeg(kin, _courseFromTrajectoryFallback());
+    if (StrikeIntercept::smallestAngleDiffDeg(courseDeg, _gLockCourseDeg) > kTrajectoryCourseChangeDeg) {
+        return true;
+    }
+
+    const double speedMps = kin.valid ? kin.speedMps : 0.0;
+    if (_gLockSpeedMps >= 0.5 && speedMps >= 0.5) {
+        const double delta = qAbs(speedMps - _gLockSpeedMps);
+        if (delta > qMax(kTrajectorySpeedChangeMinMps, _gLockSpeedMps * 0.25)) {
+            return true;
+        }
+    } else if ((_gLockSpeedMps < 0.5) != (speedMps < 0.5)) {
+        return true;
+    }
+
+    return false;
+}
+
+void StrikeMissionController::_switchMissionToTailChase()
+{
+    _headOnToTailSwitchDone = true;
+    _headOnOutsideSectorTickStreak = 0;
+    _headOnMode = false;
+    _interceptPointGLocked = false;
+    _gLockCourseDeg = 0.0;
+    _gLockSpeedMps = 0.0;
+    _interceptPointG = {};
+    _approachGotoSentByVehicle.clear();
+
+    for (int id : std::as_const(_participantIds)) {
+        _forceGotoNextTickByVehicle.insert(id, true);
+        if (_phaseForVehicle(id) == StrikePhase::Intercept) {
+            _phaseByVehicle.insert(id, StrikePhase::ApproachToB);
+        }
+    }
+
+    qCInfo(strikeMissionControllerLog)
+            << "[StrikeMission] head-on intercept failed (friendly outside strike sector);"
+            << "switching to tail_chase and re-approach via point D";
+
+    _updateInterceptGeometry();
+    _emitInterceptGeometryChanged();
+}
+
+void StrikeMissionController::_maybeSwitchHeadOnToTailChase()
+{
+    if (!_missionActive || !_approachModesLocked || !_headOnMode || _headOnToTailSwitchDone) {
+        _headOnOutsideSectorTickStreak = 0;
+        return;
+    }
+    if (_participantIds.isEmpty()) {
+        return;
+    }
+
+    Vehicle *const lead = _vehicleForId(_participantIds.first());
+    if (!lead || !lead->coordinate().isValid()) {
+        _headOnOutsideSectorTickStreak = 0;
+        return;
+    }
+    if (_phaseForVehicle(lead->id()) != StrikePhase::Intercept) {
+        _headOnOutsideSectorTickStreak = 0;
+        return;
+    }
+
+    const QGeoCoordinate enemy = _videoManager->strikeTargetLatestCoordinate();
+    if (!enemy.isValid()) {
+        return;
+    }
+
+    FlyViewSettings *const settings = SettingsManager::instance()->flyViewSettings();
+    const double viewAngleDeg = settings->strikeViewAngleDeg()->rawValue().toDouble();
+    const StrikeIntercept::Kinematics kin = _effectiveTargetKinematics();
+    const double courseDeg = StrikeIntercept::resolveTargetCourseDeg(kin, _courseFromTrajectoryFallback());
+
+    if (StrikeIntercept::isWithinStrikeSector(enemy, lead->coordinate(), courseDeg, viewAngleDeg)) {
+        _headOnOutsideSectorTickStreak = 0;
+        return;
+    }
+
+    ++_headOnOutsideSectorTickStreak;
+    if (_headOnOutsideSectorTickStreak < kHeadOnToTailOutsideSectorTicks) {
+        return;
+    }
+
+    _switchMissionToTailChase();
+}
+
+void StrikeMissionController::_checkApproachPhaseTransitions()
+{
+    if (!_approachModesLocked) {
+        return;
+    }
+    if (_headOnMode) {
+        if (!_interceptPointB.isValid() || !_interceptPointGLocked) {
+            return;
+        }
+    } else if (!_interceptPointD.isValid()) {
+        return;
+    }
+
+    for (int id : std::as_const(_participantIds)) {
+        if (_phaseForVehicle(id) != StrikePhase::ApproachToB) {
+            continue;
+        }
+        Vehicle *v = _vehicleForId(id);
+        if (!v || !v->coordinate().isValid()) {
+            continue;
+        }
+        const QGeoCoordinate approachDest = _approachWaypointForVehicle(v);
+        if (!approachDest.isValid()) {
+            continue;
+        }
+        const double distToApproach = v->coordinate().distanceTo(approachDest);
+        if (distToApproach > kApproachMergeThresholdM) {
+            continue;
+        }
+
+        _phaseByVehicle.insert(id, StrikePhase::Intercept);
+        _forceGotoNextTickByVehicle.insert(id, true);
+        qCInfo(strikeMissionControllerLog)
+                << "[StrikeMission] vehicle" << id
+                << (_headOnMode ? "reached locked G dist_to_G_m" : "reached tail point D dist_to_D_m")
+                << distToApproach << "switching to intercept phase";
+    }
+}
+
+QGeoCoordinate StrikeMissionController::_approachWaypointForVehicle(Vehicle *vehicle) const
+{
+    if (!vehicle) {
+        return {};
+    }
+
+    const StrikeIntercept::Kinematics kin = _effectiveTargetKinematics();
+    const double courseDeg = _interceptPointGLocked
+            ? _gLockCourseDeg
+            : StrikeIntercept::resolveTargetCourseDeg(kin, _courseFromTrajectoryFallback());
+    const int index = _participantIndex(vehicle->id());
+
+    if (_headOnMode) {
+        if (!_interceptPointG.isValid()) {
+            return {};
+        }
+        return StrikeIntercept::staggerFromSharedG(_interceptPointG, courseDeg, index, kGuideStaggerMeters);
+    }
+
+    if (!_interceptPointD.isValid()) {
+        return {};
+    }
+    return StrikeIntercept::staggerFromSharedG(_interceptPointD, courseDeg, index, kGuideStaggerMeters);
 }
 
 double StrikeMissionController::_strikeGuidedMaxGroundSpeedMps(Vehicle *vehicle)
@@ -236,6 +670,17 @@ QGeoCoordinate StrikeMissionController::_strikeWaypointCoordinateForVehicle(Vehi
         return {};
     }
 
+    if (vehicle && _approachModesLocked && _phaseForVehicle(vehicle->id()) == StrikePhase::ApproachToB) {
+        if (_headOnMode) {
+            if (!_interceptPointGLocked) {
+                return {};
+            }
+        } else if (!_interceptPointD.isValid()) {
+            return {};
+        }
+        return _approachWaypointForVehicle(vehicle);
+    }
+
     const double interceptorSpeedMps = strikeGuidedGroundSpeedFromSettings();
     if (!vehicle || !vehicle->coordinate().isValid() || interceptorSpeedMps < 0.5) {
         QGeoCoordinate c = target;
@@ -246,7 +691,7 @@ QGeoCoordinate StrikeMissionController::_strikeWaypointCoordinateForVehicle(Vehi
     const QGeoCoordinate wp = StrikeIntercept::guidedWaypointForIntercept(
             vehicle->coordinate(),
             target,
-            _videoManager->strikeTargetKinematics(),
+            _effectiveTargetKinematics(),
             interceptorSpeedMps,
             kAltitudeBelowTargetMeters);
     if (!wp.isValid() || !std::isfinite(wp.altitude()) || qIsNaN(wp.altitude())) {
@@ -287,6 +732,17 @@ void StrikeMissionController::_finishMission(bool rtl)
     _strikeGotoDiagTick = 0;
     _lastStrikeGotoDestByVehicleId.clear();
     _lastStrikeGotoCommandMsByVehicleId.clear();
+    _phaseByVehicle.clear();
+    _forceGotoNextTickByVehicle.clear();
+    _approachGotoSentByVehicle.clear();
+    _approachModesLocked = false;
+    _interceptPointGLocked = false;
+    _gLockCourseDeg = 0.0;
+    _gLockSpeedMps = 0.0;
+    _headOnMode = true;
+    _headOnToTailSwitchDone = false;
+    _headOnOutsideSectorTickStreak = 0;
+    _clearInterceptGeometry();
 
     _missionActive = false;
     _participantIds.clear();
@@ -297,6 +753,8 @@ void StrikeMissionController::_finishMission(bool rtl)
     emit missionActiveChanged();
     emit participantVehicleIdsChanged();
     emit friendlyStrikePathsChanged();
+    emit interceptVisualizationEnabledChanged();
+    _emitInterceptGeometryChanged();
 }
 
 void StrikeMissionController::_onEnemyDisappeared(const QString &targetId)
@@ -364,12 +822,28 @@ void StrikeMissionController::startMission(const QVariantList &vehicleIds)
     _lastStrikeGotoDestByVehicleId.clear();
     _lastStrikeGotoCommandMsByVehicleId.clear();
     _lastStrikeGuidedSpeedInfoMps.clear();
+    _phaseByVehicle.clear();
+    _forceGotoNextTickByVehicle.clear();
+    _approachGotoSentByVehicle.clear();
+    _approachModesLocked = false;
+    _interceptPointGLocked = false;
+    _gLockCourseDeg = 0.0;
+    _gLockSpeedMps = 0.0;
+    _headOnMode = true;
+    _headOnToTailSwitchDone = false;
+    _headOnOutsideSectorTickStreak = 0;
+    _clearInterceptGeometry();
 
     _missionActive = true;
     _strikeGotoDiagTick = 0;
     emit missionActiveChanged();
     emit participantVehicleIdsChanged();
     emit friendlyStrikePathsChanged();
+    emit interceptVisualizationEnabledChanged();
+
+    _lockHeadOnModeFromLead();
+    _updateInterceptGeometry();
+    _tickTimer->start();
 
     {
         QStringList idStrs;
@@ -490,8 +964,8 @@ void StrikeMissionController::_tryStartGotoPhaseWithRetry(int attempt)
             _lastStrikeGuidedSpeedInfoMps.remove(id);
         }
 
-        _sendGotoAll();
-        _tickTimer->start();
+        _lockApproachModes();
+        _sendGotoAll(true);
         return;
     }
 
@@ -604,8 +1078,12 @@ void StrikeMissionController::_applyStrikeGuidedMaxGroundSpeed(Vehicle *vehicle)
             << "param_read_mps" << paramMps;
 }
 
-void StrikeMissionController::_sendGotoAll()
+void StrikeMissionController::_sendGotoAll(bool forceSend)
 {
+    if (!_approachModesLocked) {
+        return;
+    }
+
     const QGeoCoordinate rawEnemy = _videoManager->strikeTargetLatestCoordinate();
     if (!rawEnemy.isValid() || !std::isfinite(rawEnemy.altitude()) || qIsNaN(rawEnemy.altitude())) {
         qCWarning(strikeMissionControllerLog)
@@ -658,8 +1136,28 @@ void StrikeMissionController::_sendGotoAll()
         if (!dest.isValid() || !std::isfinite(dest.altitude()) || qIsNaN(dest.altitude())) {
             continue;
         }
-        const double fwdLoiterRad = strikeGotoForwardFlightLoiterRadForVehicle(v);
-        if (!_strikeSendGuidedGotoThisTick(v, dest)) {
+        const bool vehicleForceSend = forceSend || _forceGotoNextTickByVehicle.value(id, false);
+        const bool approachPhase = _phaseForVehicle(id) == StrikePhase::ApproachToB;
+        if (approachPhase) {
+            if (_headOnMode) {
+                if (!_interceptPointGLocked) {
+                    continue;
+                }
+                if (_approachGotoSentByVehicle.value(id, false) && !vehicleForceSend) {
+                    continue;
+                }
+            } else if (!_interceptPointD.isValid()) {
+                continue;
+            } else if (!_strikeSendGuidedGotoThisTick(v, dest, vehicleForceSend)) {
+                continue;
+            }
+        }
+
+        double fwdLoiterRad = strikeGotoForwardFlightLoiterRadForVehicle(v);
+        if (approachPhase) {
+            fwdLoiterRad = 0.0;
+        }
+        if (!approachPhase && !_strikeSendGuidedGotoThisTick(v, dest, vehicleForceSend)) {
             continue;
         }
         _forceStrikeNavSpeedParams(v, strikeGuidedGroundSpeedFromSettings());
@@ -667,6 +1165,10 @@ void StrikeMissionController::_sendGotoAll()
         v->guidedModeGotoLocationWithGroundSpeed(dest, fwdLoiterRad, true, strikeGuidedGroundSpeedFromSettings());
         _lastStrikeGotoDestByVehicleId.insert(id, dest);
         _lastStrikeGotoCommandMsByVehicleId.insert(id, QDateTime::currentMSecsSinceEpoch());
+        _forceGotoNextTickByVehicle.remove(id);
+        if (approachPhase && _headOnMode) {
+            _approachGotoSentByVehicle.insert(id, true);
+        }
     }
 }
 
@@ -692,7 +1194,14 @@ void StrikeMissionController::_onTick()
         return;
     }
 
-    _appendPathsFromVehiclePositions();
-    _sendGotoAll();
-    _rebuildPathsVariant();
+    _updateInterceptGeometry();
+    _maybeSwitchHeadOnToTailChase();
+    _checkApproachPhaseTransitions();
+
+    if (_approachModesLocked) {
+        _appendPathsFromVehiclePositions();
+        const bool forceSend = !_forceGotoNextTickByVehicle.isEmpty();
+        _sendGotoAll(forceSend);
+        _rebuildPathsVariant();
+    }
 }

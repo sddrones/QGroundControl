@@ -140,6 +140,59 @@
     "default":          100,
     "min":              1,
     "max":              200
+},
+{
+    "name":             "strikeLockDistanceM",
+    "shortDesc":        "Strike intercept lock distance (point A)",
+    "longDesc":         "Distance along the intercept axis from the enemy aircraft to point A.",
+    "type":             "double",
+    "units":            "m",
+    "default":          1000,
+    "min":              50
+},
+{
+    "name":             "strikeCutInDistanceM",
+    "shortDesc":        "Strike intercept cut-in distance (point B)",
+    "longDesc":         "Distance along the intercept axis from point B to point A (B is outside A by this amount). Head-on mode only.",
+    "type":             "double",
+    "units":            "m",
+    "default":          500,
+    "min":              25
+},
+{
+    "name":             "strikeTailPointCDistanceM",
+    "shortDesc":        "Tail chase point C distance",
+    "longDesc":         "In tail-chase mode, distance from the enemy aircraft to point C along the tail axis (behind the enemy).",
+    "type":             "double",
+    "units":            "m",
+    "default":          500,
+    "min":              25
+},
+{
+    "name":             "strikeTailPointDDistanceM",
+    "shortDesc":        "Tail chase C to D distance",
+    "longDesc":         "In tail-chase mode, distance along the tail axis from point C to point D (D is farther behind the enemy than C).",
+    "type":             "double",
+    "units":            "m",
+    "default":          500,
+    "min":              25
+},
+{
+    "name":             "strikeViewAngleDeg",
+    "shortDesc":        "Strike view angle",
+    "longDesc":         "Full angle of the head-on strike sector drawn in front of the enemy aircraft.",
+    "type":             "double",
+    "units":            "deg",
+    "default":          70,
+    "min":              10,
+    "max":              180
+},
+{
+    "name":             "strikeVisualizationEnabled",
+    "shortDesc":        "Enable strike intercept visualization",
+    "longDesc":         "Show the strike sector and A/B/G points on the Fly View map during an intercept mission.",
+    "type":             "bool",
+    "default":          true
 }
 ]
 }

@@ -39,16 +39,10 @@ FlightMap {
     property bool   _disableVehicleTracking:    false
     property bool   _keepVehicleCentered:       pipMode ? true : false
     property bool   _saveZoomLevelSetting:      true
-    property int    _strikeTailLayerCount:      6
     property int    _friendlyStrikeTailLayerCount: 6
     property real   _strikeHeadingDeg:          _strikeHeadingFromTrajectory()
     property real   _strikeDisplayOpacity:      1.0
     property bool   _strikeHiddenAfterFade:     false
-
-    function _strikeTailSegmentPath(layerIndex, layerCount) {
-        const points = _videoManager.strikeTargetTrajectory
-        return _strikeTailSegmentPathFromPoints(points, layerIndex, layerCount)
-    }
 
     function _strikeTailSegmentPathFromPoints(points, layerIndex, layerCount) {
         const count = points ? points.length : 0
@@ -349,17 +343,15 @@ FlightMap {
         }
     }
 
-    Repeater {
-        model: _strikeTailLayerCount
-        delegate: MapPolyline {
-            required property int index
-            line.width: 3
-            line.color: Qt.rgba(1.0, 0.55, 0.0, 0.05 + ((index + 1) / _strikeTailLayerCount) * 0.65)
-            z: QGroundControl.zOrderTrajectoryLines
-            visible: !pipMode && _videoManager.strikeTargetTrackingEnabled && !_strikeHiddenAfterFade
-            opacity: _strikeDisplayOpacity
-            path: _root._strikeTailSegmentPath(index, _strikeTailLayerCount)
-        }
+    MapPolyline {
+        id:             strikeTargetTrajectoryPolyline
+        line.width:     3
+        line.color:     "#FF8C00"
+        z:              QGroundControl.zOrderTrajectoryLines
+        visible:        !pipMode && _videoManager.strikeTargetTrackingEnabled && !_strikeHiddenAfterFade
+                        && _videoManager.strikeTargetTrajectory.length >= 2
+        opacity:        _strikeDisplayOpacity
+        path:           _videoManager.strikeTargetTrajectory
     }
 
     property bool _strikeMarkerLockBlink: _videoManager.strikeMission
@@ -429,6 +421,130 @@ FlightMap {
                 transformOrigin: Item.Center
             }
         }
+    }
+
+    property bool _strikeInterceptVizVisible: !pipMode
+                                                && _videoManager.strikeTargetTrackingEnabled
+                                                && _videoManager.strikeMission
+                                                && _videoManager.strikeMission.interceptVisualizationEnabled
+
+    MapPolygon {
+        z:              QGroundControl.zOrderMapItems
+        visible:        _root._strikeInterceptVizVisible
+                        && _videoManager.strikeMission.interceptSectorPath.length >= 3
+        border.width:   2
+        border.color:   "#E04040"
+        color:          "#E04040"
+        opacity:        0.22
+        path:           _videoManager.strikeMission.interceptSectorPath
+    }
+
+    component StrikeInterceptOrangeMarker: MapQuickItem {
+        id:             interceptOrangeMarker
+        required property string label
+        property var markerCoordinate
+
+        coordinate:     markerCoordinate
+        z:              QGroundControl.zOrderMapItems + 2
+        visible:        _root._strikeInterceptVizVisible && markerCoordinate.isValid
+        anchorPoint.x:  14
+        anchorPoint.y:  14
+
+        sourceItem: Item {
+            width: 28
+            height: 28
+            Rectangle {
+                anchors.centerIn: parent
+                width: 22
+                height: 22
+                radius: 11
+                color: "#F57C00"
+                border.color: "white"
+                border.width: 1
+            }
+            Text {
+                anchors.centerIn: parent
+                text: interceptOrangeMarker.label
+                color: "white"
+                font.bold: true
+                font.pixelSize: 12
+            }
+        }
+    }
+
+    StrikeInterceptOrangeMarker {
+        label:              "A"
+        markerCoordinate:   _videoManager.strikeMission
+                            ? _videoManager.strikeMission.interceptPointA
+                            : QtPositioning.coordinate()
+        visible:            _root._strikeInterceptVizVisible
+                            && markerCoordinate.isValid
+                            && _videoManager.strikeMission
+                            && _videoManager.strikeMission.interceptHeadOnMode
+    }
+
+    StrikeInterceptOrangeMarker {
+        label:              "B"
+        markerCoordinate:   _videoManager.strikeMission
+                            ? _videoManager.strikeMission.interceptPointB
+                            : QtPositioning.coordinate()
+        visible:            _root._strikeInterceptVizVisible
+                            && markerCoordinate.isValid
+                            && _videoManager.strikeMission
+                            && _videoManager.strikeMission.interceptHeadOnMode
+    }
+
+    MapQuickItem {
+        id:             strikeInterceptPointG
+        z:              QGroundControl.zOrderMapItems + 2
+        coordinate:     _videoManager.strikeMission ? _videoManager.strikeMission.interceptPointG : QtPositioning.coordinate()
+        visible:        _root._strikeInterceptVizVisible && coordinate.isValid
+                        && _videoManager.strikeMission
+                        && _videoManager.strikeMission.interceptHeadOnMode
+        anchorPoint.x:  14
+        anchorPoint.y:  14
+        sourceItem: Item {
+            width: 28
+            height: 28
+            Rectangle {
+                anchors.centerIn: parent
+                width: 22
+                height: 22
+                radius: 11
+                color: "#1976D2"
+                border.color: "white"
+                border.width: 1
+            }
+            Text {
+                anchors.centerIn: parent
+                text: "G"
+                color: "white"
+                font.bold: true
+                font.pixelSize: 12
+            }
+        }
+    }
+
+    StrikeInterceptOrangeMarker {
+        label:              "C"
+        markerCoordinate:   _videoManager.strikeMission
+                            ? _videoManager.strikeMission.interceptPointC
+                            : QtPositioning.coordinate()
+        visible:            _root._strikeInterceptVizVisible
+                            && markerCoordinate.isValid
+                            && _videoManager.strikeMission
+                            && !_videoManager.strikeMission.interceptHeadOnMode
+    }
+
+    StrikeInterceptOrangeMarker {
+        label:              "D"
+        markerCoordinate:   _videoManager.strikeMission
+                            ? _videoManager.strikeMission.interceptPointD
+                            : QtPositioning.coordinate()
+        visible:            _root._strikeInterceptVizVisible
+                            && markerCoordinate.isValid
+                            && _videoManager.strikeMission
+                            && !_videoManager.strikeMission.interceptHeadOnMode
     }
 
     // Add the vehicles to the map

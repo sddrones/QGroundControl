@@ -19,13 +19,6 @@
 
 Q_LOGGING_CATEGORY(strikeTargetUdpBridgeLog, "Video.StrikeTargetUdpBridge")
 
-namespace {
-constexpr qint64 kMinTrackDtMs = 200;
-constexpr qint64 kMaxTrackSegmentDtMs = 10000;
-constexpr int kMaxTrackSegmentsForVelocity = 5;
-constexpr double kMaxReasonableGroundSpeedMps = 150.0;
-} // namespace
-
 StrikeTargetUdpBridge::StrikeTargetUdpBridge(QObject *parent)
     : QObject(parent)
 {
@@ -262,55 +255,35 @@ void StrikeTargetUdpBridge::_updateKinematicsFromTrackDelta(const QGeoCoordinate
         return;
     }
 
-    // Weighted average of recent radar segments (newest segment ends at incoming coordinate).
-    double sumVe = 0.0;
-    double sumVn = 0.0;
-    double sumClimb = 0.0;
-    double sumW = 0.0;
-    int segmentsUsed = 0;
-
-    const int n = _timedPoints.size();
-    const int oldestIdx = qMax(0, n - kMaxTrackSegmentsForVelocity);
-    for (int i = n - 1; i >= oldestIdx; --i) {
-        const TimedPoint &a = _timedPoints.at(i);
-        const QGeoCoordinate &bCoord = (i == n - 1) ? coordinate : _timedPoints.at(i + 1).coord;
-        const qint64 bTsMs = (i == n - 1) ? tsMs : _timedPoints.at(i + 1).tsMs;
-        const qint64 dtMs = bTsMs - a.tsMs;
-        if (dtMs < kMinTrackDtMs || dtMs > kMaxTrackSegmentDtMs) {
-            continue;
-        }
-
-        const double dtSec = dtMs * 0.001;
-        const double horizDist = a.coord.distanceTo(bCoord);
-        const double segSpeed = horizDist / dtSec;
-        if (!std::isfinite(segSpeed) || segSpeed < 0.5 || segSpeed > kMaxReasonableGroundSpeedMps) {
-            continue;
-        }
-
-        const double azRad = qDegreesToRadians(a.coord.azimuthTo(bCoord));
-        const double w = static_cast<double>(dtMs);
-        sumVe += segSpeed * qSin(azRad) * w;
-        sumVn += segSpeed * qCos(azRad) * w;
-        if (std::isfinite(a.coord.altitude()) && std::isfinite(bCoord.altitude())) {
-            sumClimb += (bCoord.altitude() - a.coord.altitude()) / dtSec * w;
-        }
-        sumW += w;
-        ++segmentsUsed;
+    const TimedPoint &prev = _timedPoints.last();
+    const qint64 dtMs = tsMs - prev.tsMs;
+    if (dtMs <= 0) {
+        _kinematics = kin;
+        return;
     }
 
-    if (segmentsUsed > 0 && sumW > 0.0) {
-        const double ve = sumVe / sumW;
-        const double vn = sumVn / sumW;
-        const double speed = std::hypot(ve, vn);
-        if (speed >= 0.5 && speed <= kMaxReasonableGroundSpeedMps) {
-            kin.valid = true;
-            kin.speedMps = speed;
-            kin.courseDegFromNorth = qRadiansToDegrees(std::atan2(ve, vn));
-            if (kin.courseDegFromNorth < 0.0) {
-                kin.courseDegFromNorth += 360.0;
-            }
-            kin.climbMps = sumClimb / sumW;
-        }
+    const double dtSec = dtMs * 0.001;
+    const double horizDistM = prev.coord.distanceTo(coordinate);
+    const double speedMps = horizDistM / dtSec;
+
+    if (!std::isfinite(speedMps) || !std::isfinite(horizDistM)) {
+        _kinematics = kin;
+        return;
+    }
+
+    const double azRad = qDegreesToRadians(prev.coord.azimuthTo(coordinate));
+    const double ve = speedMps * qSin(azRad);
+    const double vn = speedMps * qCos(azRad);
+
+    kin.valid = true;
+    kin.speedMps = speedMps;
+    kin.courseDegFromNorth = qRadiansToDegrees(std::atan2(ve, vn));
+    if (kin.courseDegFromNorth < 0.0) {
+        kin.courseDegFromNorth += 360.0;
+    }
+
+    if (std::isfinite(prev.coord.altitude()) && std::isfinite(coordinate.altitude())) {
+        kin.climbMps = (coordinate.altitude() - prev.coord.altitude()) / dtSec;
     }
 
     _kinematics = kin;

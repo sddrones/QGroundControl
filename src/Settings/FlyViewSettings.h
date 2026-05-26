@@ -34,4 +34,10 @@ public:
     DEFINE_SETTINGFACT(targetTrackingEnabled)
     DEFINE_SETTINGFACT(targetUdpListenPort)
     DEFINE_SETTINGFACT(strikeGuidedGroundSpeedMps)
+    DEFINE_SETTINGFACT(strikeLockDistanceM)
+    DEFINE_SETTINGFACT(strikeCutInDistanceM)
+    DEFINE_SETTINGFACT(strikeTailPointCDistanceM)
+    DEFINE_SETTINGFACT(strikeTailPointDDistanceM)
+    DEFINE_SETTINGFACT(strikeViewAngleDeg)
+    DEFINE_SETTINGFACT(strikeVisualizationEnabled)
 };

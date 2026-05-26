@@ -18,6 +18,12 @@ SettingsPage {
     property Fact   _targetTrackingEnabled:                 _flyViewSettings.targetTrackingEnabled
     property Fact   _targetUdpListenPort:                   _flyViewSettings.targetUdpListenPort
     property Fact   _strikeGuidedGroundSpeedMps:            _flyViewSettings.strikeGuidedGroundSpeedMps
+    property Fact   _strikeLockDistanceM:                   _flyViewSettings.strikeLockDistanceM
+    property Fact   _strikeCutInDistanceM:                  _flyViewSettings.strikeCutInDistanceM
+    property Fact   _strikeTailPointCDistanceM:             _flyViewSettings.strikeTailPointCDistanceM
+    property Fact   _strikeTailPointDDistanceM:             _flyViewSettings.strikeTailPointDDistanceM
+    property Fact   _strikeViewAngleDeg:                    _flyViewSettings.strikeViewAngleDeg
+    property Fact   _strikeVisualizationEnabled:            _flyViewSettings.strikeVisualizationEnabled
     property Fact   _showAdditionalIndicatorsCompass:       _flyViewSettings.showAdditionalIndicatorsCompass
     property Fact   _lockNoseUpCompass:                     _flyViewSettings.lockNoseUpCompass
     property Fact   _guidedMinimumAltitude:                 _flyViewSettings.guidedMinimumAltitude
@@ -86,6 +92,48 @@ SettingsPage {
             label:              qsTr("Strike Guided Ground Speed")
             fact:               _strikeGuidedGroundSpeedMps
             visible:            _strikeGuidedGroundSpeedMps.visible
+        }
+
+        LabelledFactTextField {
+            Layout.fillWidth:   true
+            label:              qsTr("Strike Lock Distance (A)")
+            fact:               _strikeLockDistanceM
+            visible:            _strikeLockDistanceM.visible
+        }
+
+        LabelledFactTextField {
+            Layout.fillWidth:   true
+            label:              qsTr("Strike Cut-In Distance (B to A)")
+            fact:               _strikeCutInDistanceM
+            visible:            _strikeCutInDistanceM.visible
+        }
+
+        LabelledFactTextField {
+            Layout.fillWidth:   true
+            label:              qsTr("Tail Chase Point C Distance")
+            fact:               _strikeTailPointCDistanceM
+            visible:            _strikeTailPointCDistanceM.visible
+        }
+
+        LabelledFactTextField {
+            Layout.fillWidth:   true
+            label:              qsTr("Tail Chase C to D Distance")
+            fact:               _strikeTailPointDDistanceM
+            visible:            _strikeTailPointDDistanceM.visible
+        }
+
+        LabelledFactTextField {
+            Layout.fillWidth:   true
+            label:              qsTr("Strike View Angle")
+            fact:               _strikeViewAngleDeg
+            visible:            _strikeViewAngleDeg.visible
+        }
+
+        FactCheckBoxSlider {
+            Layout.fillWidth:   true
+            text:               qsTr("Enable strike intercept visualization")
+            fact:               _strikeVisualizationEnabled
+            visible:            _strikeVisualizationEnabled.visible
         }
 
         FactCheckBoxSlider {
