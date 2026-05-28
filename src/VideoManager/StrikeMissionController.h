@@ -68,6 +68,16 @@ class StrikeMissionController : public QObject
 
     Q_PROPERTY(bool interceptHeadOnMode READ interceptHeadOnMode NOTIFY interceptGeometryChanged)
 
+    Q_PROPERTY(double interceptApproachCaptureRadiusM READ interceptApproachCaptureRadiusM NOTIFY interceptGeometryChanged)
+
+    Q_PROPERTY(QVariantList interceptCircleGPath READ interceptCircleGPath NOTIFY interceptGeometryChanged)
+
+    Q_PROPERTY(QVariantList interceptCircleAPath READ interceptCircleAPath NOTIFY interceptGeometryChanged)
+
+    Q_PROPERTY(QVariantList interceptCircleGDashSegments READ interceptCircleGDashSegments NOTIFY interceptGeometryChanged)
+
+    Q_PROPERTY(QVariantList interceptCircleADashSegments READ interceptCircleADashSegments NOTIFY interceptGeometryChanged)
+
 
 
 public:
@@ -77,6 +87,10 @@ public:
 
 
     enum class StrikePhase {
+
+        ApproachToG,
+
+        ApproachToA,
 
         ApproachToB,
 
@@ -111,6 +125,16 @@ public:
     QGeoCoordinate interceptPointD() const { return _interceptPointD; }
 
     bool interceptHeadOnMode() const { return _headOnMode; }
+
+    double interceptApproachCaptureRadiusM() const;
+
+    QVariantList interceptCircleGPath() const { return _interceptCircleGPath; }
+
+    QVariantList interceptCircleAPath() const { return _interceptCircleAPath; }
+
+    QVariantList interceptCircleGDashSegments() const { return _interceptCircleGDashSegments; }
+
+    QVariantList interceptCircleADashSegments() const { return _interceptCircleADashSegments; }
 
 
 
@@ -185,6 +209,16 @@ private:
     int _participantIndex(int vehicleId) const;
 
     StrikePhase _phaseForVehicle(int vehicleId) const;
+
+    bool _vehicleInApproachPhase(int vehicleId) const;
+
+    double _strikeTurnRadiusMForVehicle(Vehicle *vehicle) const;
+
+    double _strikeTurnRadiusM() const;
+
+    double _headOnApproachCaptureRadiusM() const;
+
+    void _rebuildHeadOnApproachCirclePaths();
 
     double _courseFromTrajectoryFallback() const;
 
@@ -262,6 +296,24 @@ private:
 
     QVariantList _interceptSectorPath;
 
+    QVariantList _interceptCircleGPath;
+
+    QVariantList _interceptCircleAPath;
+
+    QVariantList _interceptCircleGDashSegments;
+
+    QVariantList _interceptCircleADashSegments;
+
+    static constexpr double kDefaultStrikeTurnRadiusM = 120.0;
+
+    static constexpr double kMinStrikeTurnRadiusM = 25.0;
+
+    static constexpr double kHeadOnInterceptBehindScale = 2.0;
+
+    static constexpr double kApproachGCaptureRadiusScale = 2.0;
+
+    static constexpr double kApproachCaptureRadiusScale = 1.2;
+
     static constexpr double kTrajectoryCourseChangeDeg = 12.0;
 
     static constexpr double kTrajectorySpeedChangeMinMps = 5.0;
@@ -277,8 +329,6 @@ private:
     static constexpr int kGotoPhaseRetryIntervalMs = 500;
 
     static constexpr int kGotoPhaseMaxRetries = 50;
-
-    static constexpr double kApproachMergeThresholdM = 120.0;
 
     static constexpr int kHeadOnToTailOutsideSectorTicks = 3;
 

@@ -525,6 +525,38 @@ FlightMap {
         }
     }
 
+    MapItemView {
+        model: _root._strikeInterceptVizVisible
+               && _videoManager.strikeMission
+               && _videoManager.strikeMission.interceptHeadOnMode
+               ? _videoManager.strikeMission.interceptCircleGDashSegments
+               : []
+        delegate: MapPolyline {
+            required property var modelData
+            z:              QGroundControl.zOrderMapItems + 1
+            line.width:     3
+            line.color:     "#1976D2"
+            opacity:        0.95
+            path:           modelData.path
+        }
+    }
+
+    MapItemView {
+        model: _root._strikeInterceptVizVisible
+               && _videoManager.strikeMission
+               && _videoManager.strikeMission.interceptHeadOnMode
+               ? _videoManager.strikeMission.interceptCircleADashSegments
+               : []
+        delegate: MapPolyline {
+            required property var modelData
+            z:              QGroundControl.zOrderMapItems + 1
+            line.width:     3
+            line.color:     "#F57C00"
+            opacity:        0.95
+            path:           modelData.path
+        }
+    }
+
     StrikeInterceptOrangeMarker {
         label:              "C"
         markerCoordinate:   _videoManager.strikeMission

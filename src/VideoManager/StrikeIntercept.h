@@ -366,6 +366,64 @@ inline QGeoCoordinate guidedWaypointToMovingPoint(const QGeoCoordinate &intercep
     return predictGToMeetPointB(interceptorPos, movingPointNow, targetKin, interceptorSpeedMps, altAmsl);
 }
 
+/// Head-on intercept: guide behind the enemy (tail axis) so fixed-wing does not orbit a point ahead.
+inline QGeoCoordinate headOnInterceptGuideBehindEnemy(const QGeoCoordinate &enemyPos,
+                                                      double courseDegFromNorth,
+                                                      double distanceBehindM,
+                                                      double altAmsl)
+{
+    if (!enemyPos.isValid() || distanceBehindM < 0.0) {
+        return {};
+    }
+    const double tailAxisAz = interceptAxisAzimuthDeg(courseDegFromNorth, false);
+    return pointOnInterceptAxis(enemyPos, tailAxisAz, distanceBehindM, altAmsl);
+}
+
+inline QList<QGeoCoordinate> buildMapCirclePath(const QGeoCoordinate &center,
+                                                double radiusM,
+                                                int samples = 64)
+{
+    QList<QGeoCoordinate> path;
+    if (!center.isValid() || radiusM <= 1.0) {
+        return path;
+    }
+    const int n = qMax(12, samples);
+    path.reserve(n + 1);
+    for (int i = 0; i <= n; ++i) {
+        const double az = (360.0 * static_cast<double>(i)) / static_cast<double>(n);
+        path.append(center.atDistanceAndAzimuth(radiusM, az));
+    }
+    return path;
+}
+
+/// Dashed circle as polylines: one segment per visible dash (even indices).
+inline QList<QList<QGeoCoordinate>> buildDashedMapCircleSegments(const QGeoCoordinate &center,
+                                                                 double radiusM,
+                                                                 int dashCount = 16,
+                                                                 int samplesPerDash = 8)
+{
+    QList<QList<QGeoCoordinate>> segments;
+    if (!center.isValid() || radiusM <= 1.0 || dashCount < 2) {
+        return segments;
+    }
+    const int n = qMax(4, dashCount);
+    const int samples = qMax(2, samplesPerDash);
+    const double span = 360.0 / static_cast<double>(n);
+    segments.reserve(n / 2);
+    for (int i = 0; i < n; i += 2) {
+        QList<QGeoCoordinate> seg;
+        const double startAz = span * static_cast<double>(i);
+        const double endAz = startAz + span * 0.55;
+        seg.reserve(samples + 1);
+        for (int j = 0; j <= samples; ++j) {
+            const double az = startAz + (endAz - startAz) * (static_cast<double>(j) / static_cast<double>(samples));
+            seg.append(center.atDistanceAndAzimuth(radiusM, az));
+        }
+        segments.append(seg);
+    }
+    return segments;
+}
+
 inline QGeoCoordinate staggerFromSharedG(const QGeoCoordinate &sharedG,
                                        double courseDegFromNorth,
                                        int vehicleIndex,
