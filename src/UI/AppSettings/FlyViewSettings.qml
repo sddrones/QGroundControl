@@ -23,6 +23,8 @@ SettingsPage {
     property Fact   _strikeTailPointCDistanceM:             _flyViewSettings.strikeTailPointCDistanceM
     property Fact   _strikeTailPointDDistanceM:             _flyViewSettings.strikeTailPointDDistanceM
     property Fact   _strikeViewAngleDeg:                    _flyViewSettings.strikeViewAngleDeg
+    property Fact   _strikeFriendlyLockViewAngleDeg:        _flyViewSettings.strikeFriendlyLockViewAngleDeg
+    property Fact   _strikeFriendlyLockBandSpacingM:        _flyViewSettings.strikeFriendlyLockBandSpacingM
     property Fact   _strikeVisualizationEnabled:            _flyViewSettings.strikeVisualizationEnabled
     property Fact   _showAdditionalIndicatorsCompass:       _flyViewSettings.showAdditionalIndicatorsCompass
     property Fact   _lockNoseUpCompass:                     _flyViewSettings.lockNoseUpCompass
@@ -127,6 +129,20 @@ SettingsPage {
             label:              qsTr("Strike View Angle")
             fact:               _strikeViewAngleDeg
             visible:            _strikeViewAngleDeg.visible
+        }
+
+        LabelledFactTextField {
+            Layout.fillWidth:   true
+            label:              qsTr("Friendly Lock View Angle")
+            fact:               _strikeFriendlyLockViewAngleDeg
+            visible:            _strikeFriendlyLockViewAngleDeg.visible
+        }
+
+        LabelledFactTextField {
+            Layout.fillWidth:   true
+            label:              qsTr("Friendly Lock Band Spacing")
+            fact:               _strikeFriendlyLockBandSpacingM
+            visible:            _strikeFriendlyLockBandSpacingM.visible
         }
 
         FactCheckBoxSlider {

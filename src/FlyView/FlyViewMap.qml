@@ -439,6 +439,39 @@ FlightMap {
         path:           _videoManager.strikeMission.interceptSectorPath
     }
 
+    MapItemView {
+        model: _root._strikeInterceptVizVisible
+               && _videoManager.strikeMission
+               && _videoManager.strikeMission.missionActive
+               ? _videoManager.strikeMission.friendlyLockSectorBands
+               : []
+        delegate: MapPolygon {
+            required property var modelData
+            z:              QGroundControl.zOrderMapItems + 1
+            border.width:   1
+            border.color:   "#1565C0"
+            color:          "#42A5F5"
+            opacity:        modelData.opacity
+            path:           modelData.path
+        }
+    }
+
+    MapItemView {
+        model: _root._strikeInterceptVizVisible
+               && _videoManager.strikeMission
+               && _videoManager.strikeMission.missionActive
+               ? _videoManager.strikeMission.friendlyLockSectorCenterlineDash
+               : []
+        delegate: MapPolyline {
+            required property var modelData
+            z:              QGroundControl.zOrderMapItems + 2
+            line.width:     2
+            line.color:     "#1565C0"
+            opacity:        0.95
+            path:           modelData.path
+        }
+    }
+
     component StrikeInterceptOrangeMarker: MapQuickItem {
         id:             interceptOrangeMarker
         required property string label

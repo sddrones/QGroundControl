@@ -166,6 +166,96 @@ void StrikeMissionController::_clearInterceptGeometry()
     _interceptCircleADashSegments.clear();
     _interceptCircleCDashSegments.clear();
     _interceptCircleDDashSegments.clear();
+    if (!_friendlyLockSectorBands.isEmpty() || !_friendlyLockSectorCenterlineDash.isEmpty()) {
+        _friendlyLockSectorBands.clear();
+        _friendlyLockSectorCenterlineDash.clear();
+        emit friendlyLockSectorChanged();
+    }
+}
+
+void StrikeMissionController::_updateFriendlyLockSectorPath()
+{
+    if (!_missionActive || _participantIds.isEmpty()) {
+        if (!_friendlyLockSectorBands.isEmpty() || !_friendlyLockSectorCenterlineDash.isEmpty()) {
+            _friendlyLockSectorBands.clear();
+            _friendlyLockSectorCenterlineDash.clear();
+            emit friendlyLockSectorChanged();
+        }
+        return;
+    }
+
+    Vehicle *const lead = _vehicleForId(_participantIds.first());
+    if (!lead || !lead->coordinate().isValid()) {
+        if (!_friendlyLockSectorBands.isEmpty() || !_friendlyLockSectorCenterlineDash.isEmpty()) {
+            _friendlyLockSectorBands.clear();
+            _friendlyLockSectorCenterlineDash.clear();
+            emit friendlyLockSectorChanged();
+        }
+        return;
+    }
+
+    FlyViewSettings *const settings = SettingsManager::instance()->flyViewSettings();
+    const double viewAngleDeg = settings->strikeFriendlyLockViewAngleDeg()->rawValue().toDouble();
+    double bandSpacingM = settings->strikeFriendlyLockBandSpacingM()->rawValue().toDouble();
+    bandSpacingM = qBound(50.0, bandSpacingM, kFriendlyLockSectorRadiusM);
+
+    double headingDeg = lead->heading()->rawValue().toDouble();
+    if (!std::isfinite(headingDeg)) {
+        const QList<QGeoCoordinate> &path = _pathsByVehicle.value(lead->id());
+        if (path.size() >= 2) {
+            headingDeg = path.at(path.size() - 2).azimuthTo(path.last());
+        }
+    }
+    if (!std::isfinite(headingDeg)) {
+        headingDeg = 0.0;
+    }
+
+    const QGeoCoordinate apex = lead->coordinate();
+    const double totalR = kFriendlyLockSectorRadiusM;
+
+    QVariantList nextBands;
+    const int bandCount = qMax(1, static_cast<int>(qCeil(totalR / bandSpacingM)));
+    nextBands.reserve(bandCount);
+    for (int i = 0; i < bandCount; ++i) {
+        const double innerR = static_cast<double>(i) * bandSpacingM;
+        const double outerR = qMin(static_cast<double>(i + 1) * bandSpacingM, totalR);
+        const QList<QGeoCoordinate> coords = StrikeIntercept::buildStrikeSectorBandPath(
+                apex, headingDeg, innerR, outerR, viewAngleDeg);
+        if (coords.size() < 3) {
+            continue;
+        }
+        QVariantList pathVar;
+        pathVar.reserve(coords.size());
+        for (const QGeoCoordinate &c : coords) {
+            pathVar.append(QVariant::fromValue(c));
+        }
+        QVariantMap band;
+        band.insert(QStringLiteral("path"), pathVar);
+        const double opacity = 0.10 + 0.12 * static_cast<double>(i % 2);
+        band.insert(QStringLiteral("opacity"), opacity);
+        nextBands.append(band);
+    }
+
+    QVariantList nextCenterline;
+    const QList<QList<QGeoCoordinate>> centerSegs = StrikeIntercept::buildRadialDashedLineSegments(
+            apex, headingDeg, totalR, 120.0, 80.0);
+    nextCenterline.reserve(centerSegs.size());
+    for (const QList<QGeoCoordinate> &seg : centerSegs) {
+        QVariantList pathVar;
+        pathVar.reserve(seg.size());
+        for (const QGeoCoordinate &c : seg) {
+            pathVar.append(QVariant::fromValue(c));
+        }
+        QVariantMap m;
+        m.insert(QStringLiteral("path"), pathVar);
+        nextCenterline.append(m);
+    }
+
+    if (nextBands != _friendlyLockSectorBands || nextCenterline != _friendlyLockSectorCenterlineDash) {
+        _friendlyLockSectorBands = nextBands;
+        _friendlyLockSectorCenterlineDash = nextCenterline;
+        emit friendlyLockSectorChanged();
+    }
 }
 
 double StrikeMissionController::_strikeTurnRadiusMForVehicle(Vehicle *vehicle) const
@@ -1687,6 +1777,7 @@ void StrikeMissionController::_onTick()
     }
 
     _updateInterceptGeometry();
+    _updateFriendlyLockSectorPath();
     _maybeSwitchHeadOnToTailChase();
     _checkApproachPhaseTransitions();
 

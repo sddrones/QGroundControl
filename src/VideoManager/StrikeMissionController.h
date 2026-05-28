@@ -56,6 +56,9 @@ class StrikeMissionController : public QObject
 
     Q_PROPERTY(QVariantList interceptSectorPath READ interceptSectorPath NOTIFY interceptGeometryChanged)
 
+    Q_PROPERTY(QVariantList friendlyLockSectorBands READ friendlyLockSectorBands NOTIFY friendlyLockSectorChanged)
+    Q_PROPERTY(QVariantList friendlyLockSectorCenterlineDash READ friendlyLockSectorCenterlineDash NOTIFY friendlyLockSectorChanged)
+
     Q_PROPERTY(QGeoCoordinate interceptPointA READ interceptPointA NOTIFY interceptGeometryChanged)
 
     Q_PROPERTY(QGeoCoordinate interceptPointB READ interceptPointB NOTIFY interceptGeometryChanged)
@@ -122,6 +125,10 @@ public:
 
     QVariantList interceptSectorPath() const { return _interceptSectorPath; }
 
+    QVariantList friendlyLockSectorBands() const { return _friendlyLockSectorBands; }
+
+    QVariantList friendlyLockSectorCenterlineDash() const { return _friendlyLockSectorCenterlineDash; }
+
     QGeoCoordinate interceptPointA() const { return _interceptPointA; }
 
     QGeoCoordinate interceptPointB() const { return _interceptPointB; }
@@ -168,6 +175,8 @@ public:
 
     Q_SIGNAL void interceptGeometryChanged();
 
+    Q_SIGNAL void friendlyLockSectorChanged();
+
 
 
 private slots:
@@ -213,6 +222,8 @@ private:
     void _lockApproachModes();
 
     void _updateInterceptGeometry();
+
+    void _updateFriendlyLockSectorPath();
 
     void _checkApproachPhaseTransitions();
 
@@ -313,6 +324,12 @@ private:
     QGeoCoordinate _interceptPointD;
 
     QVariantList _interceptSectorPath;
+
+    QVariantList _friendlyLockSectorBands;
+
+    QVariantList _friendlyLockSectorCenterlineDash;
+
+    static constexpr double kFriendlyLockSectorRadiusM = 2000.0;
 
     QVariantList _interceptCircleGPath;
 

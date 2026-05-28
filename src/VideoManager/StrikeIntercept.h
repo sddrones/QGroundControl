@@ -460,4 +460,66 @@ inline QList<QGeoCoordinate> buildStrikeSectorPath(const QGeoCoordinate &enemyPo
     return path;
 }
 
+/// Sector ring from innerRadiusM to outerRadiusM (inner 0 = filled wedge to apex).
+inline QList<QGeoCoordinate> buildStrikeSectorBandPath(const QGeoCoordinate &apex,
+                                                       double centerAzimuthDeg,
+                                                       double innerRadiusM,
+                                                       double outerRadiusM,
+                                                       double fullAngleDeg,
+                                                       int arcSamples = 16)
+{
+    if (!apex.isValid() || outerRadiusM <= 1.0 || fullAngleDeg <= 0.0) {
+        return {};
+    }
+    if (innerRadiusM < 1.0) {
+        return buildStrikeSectorPath(apex, centerAzimuthDeg, outerRadiusM, fullAngleDeg, arcSamples);
+    }
+
+    QList<QGeoCoordinate> path;
+    const int samples = qMax(4, arcSamples);
+    const double halfAngle = fullAngleDeg * 0.5;
+    const double leftAz = centerAzimuthDeg - halfAngle;
+    const double span = fullAngleDeg;
+
+    path.reserve(2 * samples + 2);
+    for (int i = 0; i <= samples; ++i) {
+        const double az = leftAz + (span * static_cast<double>(i) / static_cast<double>(samples));
+        path.append(apex.atDistanceAndAzimuth(outerRadiusM, az));
+    }
+    for (int i = samples; i >= 0; --i) {
+        const double az = leftAz + (span * static_cast<double>(i) / static_cast<double>(samples));
+        path.append(apex.atDistanceAndAzimuth(innerRadiusM, az));
+    }
+    return path;
+}
+
+/// Dashed segments along sector centerline from apex to lengthM.
+inline QList<QList<QGeoCoordinate>> buildRadialDashedLineSegments(const QGeoCoordinate &origin,
+                                                                  double azimuthDeg,
+                                                                  double lengthM,
+                                                                  double dashLengthM = 100.0,
+                                                                  double gapLengthM = 60.0)
+{
+    QList<QList<QGeoCoordinate>> segments;
+    if (!origin.isValid() || lengthM <= 1.0 || dashLengthM <= 1.0) {
+        return segments;
+    }
+    const double gap = qMax(5.0, gapLengthM);
+    double along = 0.0;
+    bool draw = true;
+    while (along < lengthM) {
+        const double chunk = draw ? dashLengthM : gap;
+        const double next = qMin(along + chunk, lengthM);
+        if (draw && next > along + 0.5) {
+            QList<QGeoCoordinate> seg;
+            seg.append(origin.atDistanceAndAzimuth(along, azimuthDeg));
+            seg.append(origin.atDistanceAndAzimuth(next, azimuthDeg));
+            segments.append(seg);
+        }
+        along = next;
+        draw = !draw;
+    }
+    return segments;
+}
+
 } // namespace StrikeIntercept

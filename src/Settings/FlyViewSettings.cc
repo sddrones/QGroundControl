@@ -64,5 +64,7 @@ DECLARE_SETTINGSFACT(FlyViewSettings, strikeCutInDistanceM)
 DECLARE_SETTINGSFACT(FlyViewSettings, strikeTailPointCDistanceM)
 DECLARE_SETTINGSFACT(FlyViewSettings, strikeTailPointDDistanceM)
 DECLARE_SETTINGSFACT(FlyViewSettings, strikeViewAngleDeg)
+DECLARE_SETTINGSFACT(FlyViewSettings, strikeFriendlyLockViewAngleDeg)
+DECLARE_SETTINGSFACT(FlyViewSettings, strikeFriendlyLockBandSpacingM)
 DECLARE_SETTINGSFACT(FlyViewSettings, strikeVisualizationEnabled)
 #include "moc_FlyViewSettings.cpp"

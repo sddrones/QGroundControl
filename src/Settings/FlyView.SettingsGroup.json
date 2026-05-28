@@ -188,6 +188,26 @@
     "max":              180
 },
 {
+    "name":             "strikeFriendlyLockViewAngleDeg",
+    "shortDesc":        "Friendly lock view angle",
+    "longDesc":         "Full angle of the lockable view sector drawn in front of the friendly aircraft during a strike mission (2000 m radius).",
+    "type":             "double",
+    "units":            "deg",
+    "default":          30,
+    "min":              10,
+    "max":              180
+},
+{
+    "name":             "strikeFriendlyLockBandSpacingM",
+    "shortDesc":        "Friendly lock sector band spacing",
+    "longDesc":         "Radial distance between opacity bands in the friendly lock view sector (fixed 2000 m total radius).",
+    "type":             "double",
+    "units":            "m",
+    "default":          500,
+    "min":              50,
+    "max":              2000
+},
+{
     "name":             "strikeVisualizationEnabled",
     "shortDesc":        "Enable strike intercept visualization",
     "longDesc":         "Show the strike sector and A/B/G points on the Fly View map during an intercept mission.",

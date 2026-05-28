@@ -39,5 +39,7 @@ public:
     DEFINE_SETTINGFACT(strikeTailPointCDistanceM)
     DEFINE_SETTINGFACT(strikeTailPointDDistanceM)
     DEFINE_SETTINGFACT(strikeViewAngleDeg)
+    DEFINE_SETTINGFACT(strikeFriendlyLockViewAngleDeg)
+    DEFINE_SETTINGFACT(strikeFriendlyLockBandSpacingM)
     DEFINE_SETTINGFACT(strikeVisualizationEnabled)
 };
