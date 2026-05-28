@@ -312,7 +312,6 @@ inline QGeoCoordinate predictGToMeetPointBOnAxis(const QGeoCoordinate &intercept
     using namespace detail;
 
     Q_UNUSED(distAM);
-    Q_UNUSED(headOnMode);
 
     QGeoCoordinate g = predictGToMeetPointB(
             interceptorPos, pointBNow, targetKin, interceptorSpeedMps, altAmsl);

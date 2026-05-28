@@ -78,6 +78,10 @@ class StrikeMissionController : public QObject
 
     Q_PROPERTY(QVariantList interceptCircleADashSegments READ interceptCircleADashSegments NOTIFY interceptGeometryChanged)
 
+    Q_PROPERTY(QVariantList interceptCircleCDashSegments READ interceptCircleCDashSegments NOTIFY interceptGeometryChanged)
+
+    Q_PROPERTY(QVariantList interceptCircleDDashSegments READ interceptCircleDDashSegments NOTIFY interceptGeometryChanged)
+
 
 
 public:
@@ -92,7 +96,11 @@ public:
 
         ApproachToA,
 
-        ApproachToB,
+        TailTurnBack,
+
+        ApproachToD,
+
+        ApproachToC,
 
         Intercept,
 
@@ -135,6 +143,10 @@ public:
     QVariantList interceptCircleGDashSegments() const { return _interceptCircleGDashSegments; }
 
     QVariantList interceptCircleADashSegments() const { return _interceptCircleADashSegments; }
+
+    QVariantList interceptCircleCDashSegments() const { return _interceptCircleCDashSegments; }
+
+    QVariantList interceptCircleDDashSegments() const { return _interceptCircleDDashSegments; }
 
 
 
@@ -205,6 +217,7 @@ private:
     void _checkApproachPhaseTransitions();
 
     QGeoCoordinate _approachWaypointForVehicle(Vehicle *vehicle) const;
+    QGeoCoordinate _tailTurnBackWaypointForVehicle(Vehicle *vehicle) const;
 
     int _participantIndex(int vehicleId) const;
 
@@ -269,6 +282,11 @@ private:
     QHash<int, bool> _forceGotoNextTickByVehicle;
 
     QHash<int, bool> _approachGotoSentByVehicle;
+    QHash<int, bool> _tailApproachDGuideSentByVehicle;
+    QHash<int, bool> _tailApproachCGuideSentByVehicle;
+    QHash<int, QGeoCoordinate> _tailTurnCenterByVehicle;
+    QHash<int, double> _tailTurnLastBearingByVehicle;
+    QHash<int, double> _tailTurnAccumulatedDegByVehicle;
 
     bool _headOnMode = true;
 
@@ -304,11 +322,18 @@ private:
 
     QVariantList _interceptCircleADashSegments;
 
+    QVariantList _interceptCircleCDashSegments;
+
+    QVariantList _interceptCircleDDashSegments;
+
     static constexpr double kDefaultStrikeTurnRadiusM = 120.0;
 
     static constexpr double kMinStrikeTurnRadiusM = 25.0;
 
     static constexpr double kHeadOnInterceptBehindScale = 2.0;
+
+    static constexpr double kTailInterceptAheadScale = 0.5;
+    static constexpr double kTailTurnBackExitTurnDeg = 140.0;
 
     static constexpr double kApproachGCaptureRadiusScale = 2.0;
 
@@ -330,7 +355,13 @@ private:
 
     static constexpr int kGotoPhaseMaxRetries = 50;
 
-    static constexpr int kHeadOnToTailOutsideSectorTicks = 3;
+    static constexpr int kHeadOnToTailOutsideSectorTicks = 1;
+
+    /// Head-on axis: lead behind enemy center (m). Triggers tail turnback without waiting for sector exit.
+    static constexpr double kHeadOnToTailPassEnemyAlongAxisM = 0.0;
+
+    /// Head-on axis: lead beyond B by this margin (m). Catches overshoot while still inside the sector cone.
+    static constexpr double kHeadOnToTailPassBMarginM = 50.0;
 
     static constexpr double kGuideStaggerMeters = 5.0;
 
