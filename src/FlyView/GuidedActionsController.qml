@@ -80,7 +80,7 @@ Item {
     readonly property string mvRtlMessage:                      qsTr("Return selected vehicles to their launch position")
     readonly property string mvAutoMessage:                     qsTr("Set selected vehicles to Auto/Mission flight mode")
     readonly property string mvGuidedMessage:                   qsTr("Set selected vehicles to Guided flight mode")
-    readonly property string strikeStartMessage:                qsTr("Start the Intercept mission for the selected aircraft and send guided flight commands to the estimated intercept point.")
+    readonly property string strikeStartMessage:                qsTr("Start the intercept mission for the selected vehicles and guide them to the estimated intercept point.")
     readonly property string strikeCancelMessage:               qsTr("Cancel the current intercept mission and stop intercept guidance for participating vehicles.")
     readonly property string roiMessage:                        qsTr("Make the specified location a Region Of Interest")
     readonly property string setHomeMessage:                    qsTr("Set vehicle home as the specified location. This will affect Return to Home position")

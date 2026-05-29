@@ -176,7 +176,8 @@ void QGCApplication::setLanguage()
         if (_qgcTranslatorQtLibs.load("qt_" + _locale.name(), QLibraryInfo::path(QLibraryInfo::TranslationsPath))) {
             installTranslator(&_qgcTranslatorQtLibs);
         } else {
-            // It is normal for a Qt install to miss this language pack. Only Qt framework strings fall back to English; QGC translations still load from :/i18n.
+            // It is normal for a Qt install to miss this language pack. Only Qt framework strings fall back to English;
+            // QGC translations still load from :/i18n.
             qCDebug(QGCApplicationLog) << "Qt lib localization for" << _locale.name() << "is not present";
         }
         if (_qgcTranslatorSourceCode.load(_locale, QLatin1String("qgc_source_"), "", ":/i18n")) {
