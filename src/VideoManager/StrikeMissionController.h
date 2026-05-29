@@ -185,6 +185,8 @@ private slots:
 
     void _onEnemyDisappeared(const QString &targetId);
 
+    void _onStrikeTargetLatestCoordinateChanged();
+
 
 
 private:
@@ -192,6 +194,8 @@ private:
     Vehicle *_vehicleForId(int vehicleId) const;
 
     void _finishMission(bool rtl);
+
+    void _sendStrikeTargetNotifyToParticipants(const QGeoCoordinate &targetCoord);
 
     void _rtlAllParticipants();
 

@@ -23,6 +23,9 @@ Q_LOGGING_CATEGORY(strikeMissionControllerLog, "Video.StrikeMissionController")
 
 namespace {
 
+static constexpr MAV_CMD kMavCmdStrikeTargetNotify = static_cast<MAV_CMD>(50017);
+static constexpr int kStrikeTargetNotifyCompId = 0;
+
 double _paramSpeedMps(ParameterManager *pm, int comp, const QString &name, double scaleToMps)
 {
     if (!pm->parameterExists(comp, name)) {
@@ -1084,9 +1087,8 @@ StrikeMissionController::StrikeMissionController(VideoManager *videoManager)
 
     connect(_videoManager, &VideoManager::strikeTargetDisappeared,
             this, &StrikeMissionController::_onEnemyDisappeared);
-    connect(_videoManager, &VideoManager::strikeTargetLatestCoordinateChanged, this, [this]() {
-        _updateInterceptGeometry();
-    });
+    connect(_videoManager, &VideoManager::strikeTargetLatestCoordinateChanged,
+            this, &StrikeMissionController::_onStrikeTargetLatestCoordinateChanged);
     connect(_videoManager, &VideoManager::strikeTargetTrajectoryChanged, this, [this]() {
         _updateInterceptGeometry();
     });
@@ -1104,6 +1106,42 @@ StrikeMissionController::StrikeMissionController(VideoManager *videoManager)
 Vehicle *StrikeMissionController::_vehicleForId(int vehicleId) const
 {
     return MultiVehicleManager::instance()->getVehicleById(vehicleId);
+}
+
+void StrikeMissionController::_sendStrikeTargetNotifyToParticipants(const QGeoCoordinate &targetCoord)
+{
+    for (int id : std::as_const(_participantIds)) {
+        Vehicle *v = _vehicleForId(id);
+        if (!v) {
+            continue;
+        }
+        v->sendMavCommandLongNoAck(
+                kStrikeTargetNotifyCompId,
+                kMavCmdStrikeTargetNotify,
+                static_cast<float>(targetCoord.longitude()),
+                static_cast<float>(targetCoord.latitude()),
+                static_cast<float>(targetCoord.altitude()),
+                0.0f, 0.0f, 0.0f, 0.0f);
+    }
+}
+
+void StrikeMissionController::_onStrikeTargetLatestCoordinateChanged()
+{
+    _updateInterceptGeometry();
+
+    if (!_missionActive) {
+        return;
+    }
+
+    const QGeoCoordinate targetCoord = _videoManager->strikeTargetLatestCoordinate();
+    if (!targetCoord.isValid()) {
+        return;
+    }
+    if (!std::isfinite(targetCoord.altitude()) || qIsNaN(targetCoord.altitude())) {
+        return;
+    }
+
+    _sendStrikeTargetNotifyToParticipants(targetCoord);
 }
 
 bool StrikeMissionController::isParticipant(int vehicleId) const
@@ -1382,6 +1420,8 @@ void StrikeMissionController::startMission(const QVariantList &vehicleIds)
     emit participantVehicleIdsChanged();
     emit friendlyStrikePathsChanged();
     emit interceptVisualizationEnabledChanged();
+
+    _sendStrikeTargetNotifyToParticipants(targetCoord);
 
     _lockHeadOnModeFromLead();
     _updateInterceptGeometry();

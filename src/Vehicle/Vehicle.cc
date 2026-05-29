@@ -2306,6 +2306,36 @@ void Vehicle::sendMavCommand(int compId, MAV_CMD command, bool showError, float 
                           param1, param2, param3, param4, param5, param6, param7);
 }
 
+void Vehicle::sendMavCommandLongNoAck(int targetCompId, MAV_CMD command, float param1, float param2, float param3, float param4, float param5, float param6, float param7)
+{
+    SharedLinkInterfacePtr sharedLink = vehicleLinkManager()->primaryLink().lock();
+    if (!sharedLink) {
+        qCDebug(VehicleLog) << "sendMavCommandLongNoAck: primary link gone!";
+        return;
+    }
+
+    mavlink_command_long_t cmd{};
+    cmd.target_system = _id;
+    cmd.target_component = static_cast<uint8_t>(targetCompId);
+    cmd.command = command;
+    cmd.confirmation = 0;
+    cmd.param1 = param1;
+    cmd.param2 = param2;
+    cmd.param3 = param3;
+    cmd.param4 = param4;
+    cmd.param5 = param5;
+    cmd.param6 = param6;
+    cmd.param7 = param7;
+
+    mavlink_message_t msg;
+    mavlink_msg_command_long_encode_chan(MAVLinkProtocol::instance()->getSystemId(),
+                                         MAVLinkProtocol::getComponentId(),
+                                         sharedLink->mavlinkChannel(),
+                                         &msg,
+                                         &cmd);
+    sendMessageOnLinkThreadSafe(sharedLink.get(), msg);
+}
+
 void Vehicle::sendMavCommandDelayed(int compId, MAV_CMD command, bool showError, int milliseconds, float param1, float param2, float param3, float param4, float param5, float param6, float param7)
 {
     QTimer::singleShot(milliseconds, this, [=, this] { sendMavCommand(compId, command, showError, param1, param2, param3, param4, param5, param6, param7); });
